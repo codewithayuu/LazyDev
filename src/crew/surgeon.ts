@@ -82,6 +82,7 @@ export interface VerifiedMutantDetail {
   id: string;
   mutatorName: string;
   line: number;
+  original?: string;
   replacement: string;
 }
 

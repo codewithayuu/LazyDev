@@ -9,6 +9,12 @@ import { reconcileRecoveryOnStartup } from './git/recovery.js';
 import { buildMorningReportData, hasSimulationMarkers } from './report/evidence.js';
 import { runFinalRescanForShift } from './report/finalRescan.js';
 import { writeMorningReportFiles } from './report/morningReport.js';
+import {
+  buildPrTitle,
+  openDraftPr,
+  sendWebhookDigest,
+  type ExecGhFn,
+} from './report/prSummary.js';
 import { runScan } from './scan.js';
 import { parseBudgetUsdMicros } from './state/budget.js';
 import { CheckpointStore } from './state/checkpoint.js';
@@ -35,6 +41,9 @@ export interface CliArgs {
   branchName?: string;
   referenceBranch?: string;
   qualityCommand?: string;
+  openDraftPr?: boolean;
+  webhookUrl?: string;
+  quiet?: boolean;
 }
 
 export interface CliIO {
@@ -58,6 +67,8 @@ export interface CliDeps {
   runQualityCheck?: QualityChecker;
   reportMarkdownPath?: string;
   reportHtmlPath?: string;
+  reportPrSummaryPath?: string;
+  execGhFn?: ExecGhFn;
 }
 
 const VALUE_FLAGS = new Set([
@@ -73,6 +84,7 @@ const VALUE_FLAGS = new Set([
   '--sonar-branch',
   '--sonar-ref',
   '--quality-cmd',
+  '--webhook-url',
 ]);
 
 function parseRepoList(raw: string): string[] {
@@ -120,6 +132,14 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     }
     if (argument === '--no-final-rescan') {
       result.finalRescan = false;
+      continue;
+    }
+    if (argument === '--open-draft-pr') {
+      result.openDraftPr = true;
+      continue;
+    }
+    if (argument === '--quiet') {
+      result.quiet = true;
       continue;
     }
     if (argument === undefined || !VALUE_FLAGS.has(argument)) {
@@ -183,6 +203,12 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       case '--quality-cmd':
         result.qualityCommand = value;
         break;
+      case '--webhook-url':
+        if (!/^https?:\/\/\S+$/i.test(value)) {
+          throw new Error('--webhook-url must be a valid http(s) URL');
+        }
+        result.webhookUrl = value;
+        break;
     }
   }
 
@@ -226,6 +252,9 @@ export function formatHelp(): string {
     '  --sonar-branch <name>     Isolated SonarQube Cloud EU analysis branch (never main/master)',
     '  --sonar-ref <name>        Explicit SonarQube Cloud EU baseline branch (default: main)',
     '  --quality-cmd <cmd>       External quality checker executable (tokens via env only)',
+    '  --open-draft-pr           Create a draft PR via gh after a shift with verified commits',
+    '  --webhook-url <url>       Send concise shift digest JSON to a Discord/Slack webhook URL',
+    '  --quiet                   Suppress compact live terminal progress lines during --shift',
     '',
   ].join('\n');
 }
@@ -271,6 +300,7 @@ export async function runCli(
           logger: repoLogger,
           reportMarkdownPath: join(repoReportDir, 'morning-report.md'),
           reportHtmlPath: join(repoReportDir, 'morning-report.html'),
+          reportPrSummaryPath: join(repoReportDir, 'pr-summary.md'),
         },
       );
       if (code !== 0) worstCode = code;
@@ -308,7 +338,8 @@ async function runSingleRepoCli(
       });
       resolvedIo.stdout.write(
         `Morning report (Markdown): ${written.markdownPath}\n` +
-        `Morning report (HTML): ${written.htmlPath}\n`,
+        `Morning report (HTML): ${written.htmlPath}\n` +
+        (written.prSummaryPath ? `PR summary (Markdown): ${written.prSummaryPath}\n` : ''),
       );
       return 0;
     } catch (error) {
@@ -401,8 +432,9 @@ async function runSingleRepoCli(
           runQualityCheck: deps.runQualityCheck ?? preflight.qualityChecker,
           workerEnv: sourceEnv,
           executeGatekeeper: true,
+          ...(!args.quiet ? { onProgress: (line: string) => resolvedIo.stdout.write(`${line}\n`) } : {}),
         });
-        let generated: { markdownPath: string; htmlPath: string } | undefined;
+        let generated: { markdownPath: string; htmlPath: string; prSummaryPath?: string; data: ReturnType<typeof buildMorningReportData> } | undefined;
         let genError: unknown;
         try {
           const verifiedTotal = recovery.verifiedShards.length + crew.verified.length;
@@ -466,8 +498,40 @@ async function runSingleRepoCli(
     if (reportResult) {
       resolvedIo.stdout.write(
         `Morning report (Markdown): ${reportResult.markdownPath}\n` +
-        `Morning report (HTML): ${reportResult.htmlPath}\n`,
+        `Morning report (HTML): ${reportResult.htmlPath}\n` +
+        (reportResult.prSummaryPath ? `PR summary (Markdown): ${reportResult.prSummaryPath}\n` : ''),
       );
+      if (args.openDraftPr && verifiedCount > 0 && reportResult.prSummaryPath) {
+        const prRes = await openDraftPr({
+          repoPath: preflight.repoPath,
+          headBranch: reportResult.data.header.integrationBranch,
+          ...(args.referenceBranch ? { baseBranch: args.referenceBranch } : {}),
+          title: buildPrTitle(reportResult.data),
+          bodyFilePath: reportResult.prSummaryPath,
+          ...(deps.execGhFn ? { execFn: deps.execGhFn } : {}),
+          logger,
+          env: sourceEnv,
+        });
+        if (prRes.ok) {
+          resolvedIo.stdout.write(`Draft PR opened: ${prRes.url ?? 'created'}\n`);
+        } else {
+          resolvedIo.stderr.write(`Draft PR skipped: ${prRes.error ?? 'unknown error'}\n`);
+        }
+      }
+      if (args.webhookUrl) {
+        const hookRes = await sendWebhookDigest({
+          webhookUrl: args.webhookUrl,
+          data: reportResult.data,
+          ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
+          logger,
+          env: sourceEnv,
+        });
+        if (hookRes.ok) {
+          resolvedIo.stdout.write(`Webhook digest sent (HTTP ${hookRes.status ?? 200}).\n`);
+        } else {
+          resolvedIo.stderr.write(`Webhook digest failed: ${hookRes.error ?? 'unknown error'}\n`);
+        }
+      }
     } else if (reportError !== undefined) {
       resolvedIo.stderr.write(`Morning report write failed: ${redactSecrets(errorMessage(reportError), sourceEnv)}\n`);
     }
@@ -497,7 +561,7 @@ async function generateValidatedReport(options: {
   expectedRepoPath?: string;
   deps: CliDeps;
   env: NodeJS.ProcessEnv;
-}): Promise<{ markdownPath: string; htmlPath: string }> {
+}): Promise<{ markdownPath: string; htmlPath: string; prSummaryPath?: string; data: ReturnType<typeof buildMorningReportData> }> {
   const checkpoint = await options.store.load();
   if (!checkpoint) {
     throw new Error(`No checkpoint found at ${options.store.path}`);
@@ -521,12 +585,19 @@ async function generateValidatedReport(options: {
   const reportDir = dirname(options.logger.path);
   const markdownPath = options.deps.reportMarkdownPath ?? join(reportDir, 'morning-report.md');
   const htmlPath = options.deps.reportHtmlPath ?? join(reportDir, 'morning-report.html');
+  const prSummaryPath = options.deps.reportPrSummaryPath ?? join(reportDir, 'pr-summary.md');
   const written = await writeMorningReportFiles(data, {
     markdownPath,
     htmlPath,
+    prSummaryPath,
     env: options.env,
   });
-  return { markdownPath: written.markdownPath, htmlPath: written.htmlPath };
+  return {
+    markdownPath: written.markdownPath,
+    htmlPath: written.htmlPath,
+    ...(written.prSummaryPath ? { prSummaryPath: written.prSummaryPath } : {}),
+    data,
+  };
 }
 
 function isDirectExecution(): boolean {

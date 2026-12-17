@@ -16,6 +16,9 @@
   "scripts": {
     "start": "tsx src/cli.ts",
     "nightshift": "tsx scripts/nightshift.ts",
+    "demo:judge": "tsx scripts/demo-judge.ts",
+    "handoff": "tsx src/handoff.ts",
+    "mcp": "tsx src/mcp/server.ts",
     "quickstart": "node scripts/test-pull-the-plug.mjs",
     "build": "tsc --noEmit false --outDir dist",
     "typecheck": "tsc --noEmit",

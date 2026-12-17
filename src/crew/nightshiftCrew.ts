@@ -77,6 +77,7 @@ export interface NightshiftCrewOptions {
   runQualityCheck?: QualityChecker;
   promoteFn?: typeof promoteVerifiedPatch;
   budgetUsdMicros?: number;
+  onProgress?: (line: string) => void;
 }
 
 export interface PromotedShardRecord {
@@ -135,6 +136,10 @@ export async function runNightshiftCrew(
   const enableGatekeeper = Boolean(options.executeGatekeeper);
   const candidateByShard = new Map<string, SurgeonCandidate>();
   const handoffByShard = new Map<string, SurgeonHandoff>();
+  const shardOrderIndex = new Map<string, number>();
+  const emitProgress = (line: string): void => {
+    options.onProgress?.(line);
+  };
 
   const scoutTool = tool({
     name: 'nightshift_scout',
@@ -152,6 +157,9 @@ export async function runNightshiftCrew(
         strykerExec: options.strykerExec,
         reportPath: options.reportPath,
       });
+      emitProgress(
+        `[Scout] ${scoutResult.targets.length} shard(s) (${scoutResult.scanned.length} scanned, ${scoutResult.reusedScanned.length} reused, ${scoutResult.skippedTerminal.length} skipped)`,
+      );
       return {
         repoPath: scoutResult.repoPath,
         targets: scoutResult.targets,
@@ -188,7 +196,14 @@ export async function runNightshiftCrew(
       });
       handoffs = triageOut.handoffs;
       handoffByShard.clear();
-      for (const h of handoffs) handoffByShard.set(h.shardId, h);
+      shardOrderIndex.clear();
+      handoffs.forEach((h, idx) => {
+        handoffByShard.set(h.shardId, h);
+        shardOrderIndex.set(h.shardId, idx + 1);
+      });
+      emitProgress(
+        `[Triage] ${handoffs.length} actionable, ${triageOut.noActionable.length} covered, ${triageOut.equivalentSkipped.length} equivalent`,
+      );
       reusedTriaged = triageOut.reusedTriaged;
       resumedPatching = triageOut.resumedPatching;
       noActionable = triageOut.noActionable;
@@ -348,6 +363,10 @@ export async function runNightshiftCrew(
         return { shardId, generated: false };
       }
 
+      const shardIdx = shardOrderIndex.get(shardId) ?? 1;
+      const totalShards = Math.max(handoffs.length, 1);
+      emitProgress(`[${shardIdx}/${totalShards}] ${shardId} -> Surgeon`);
+
       const candidate = await runSurgeon({
         repoPath: scoutResult.repoPath,
         shard,
@@ -382,6 +401,9 @@ export async function runNightshiftCrew(
       if (!handoff) {
         return { shardId, verified: false, deferred: false };
       }
+      const shardIdx = shardOrderIndex.get(shardId) ?? 1;
+      const totalShards = Math.max(handoffs.length, 1);
+      emitProgress(`[${shardIdx}/${totalShards}] ${shardId} -> Gatekeeper`);
       const outcome = await executeGatekeeperForShard({
         repoPath: scoutResult.repoPath,
         handoff,
@@ -392,10 +414,12 @@ export async function runNightshiftCrew(
       });
       if (outcome.verifiedRecord) {
         verified.push(outcome.verifiedRecord);
+        emitProgress(`[${shardIdx}/${totalShards}] ${shardId} -> VERIFIED (${outcome.verifiedRecord.commitShas.length} commit(s))`);
         return { shardId, verified: true, deferred: false };
       }
       if (outcome.deferredRecord) {
         deferred.push(outcome.deferredRecord);
+        emitProgress(`[${shardIdx}/${totalShards}] ${shardId} -> DEFERRED (${outcome.deferredRecord.reason})`);
         return { shardId, verified: false, deferred: true };
       }
       if (outcome.budgetStoppedRecord) {

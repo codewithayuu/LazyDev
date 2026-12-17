@@ -4,9 +4,11 @@ import { dirname, resolve } from 'node:path';
 import { loadMorningReportData, type MorningReportData } from './evidence.js';
 import { renderMorningReportHtml } from './htmlRenderer.js';
 import { renderMorningReportMarkdown } from './markdownRenderer.js';
+import { DEFAULT_PR_SUMMARY_PATH, renderPrSummaryMarkdown } from './prSummary.js';
 
 export const DEFAULT_MORNING_REPORT_MD_PATH = 'runs/morning-report.md';
 export const DEFAULT_MORNING_REPORT_HTML_PATH = 'runs/morning-report.html';
+export { DEFAULT_PR_SUMMARY_PATH, renderPrSummaryMarkdown };
 
 export interface RenderMorningReportOptions {
   env?: NodeJS.ProcessEnv;
@@ -15,6 +17,7 @@ export interface RenderMorningReportOptions {
 export interface WriteMorningReportOptions extends RenderMorningReportOptions {
   markdownPath?: string;
   htmlPath?: string;
+  prSummaryPath?: string;
 }
 
 export interface WriteMorningReportResult {
@@ -22,6 +25,8 @@ export interface WriteMorningReportResult {
   htmlPath: string;
   markdown: string;
   html: string;
+  prSummaryPath?: string;
+  prSummary?: string;
 }
 
 export type GenerateMorningReportOptions = Parameters<typeof loadMorningReportData>[0] & WriteMorningReportOptions;
@@ -54,11 +59,23 @@ export async function writeMorningReportFiles(
 ): Promise<WriteMorningReportResult> {
   const markdown = renderMorningReportMarkdown(data, { env: options.env });
   const html = renderMorningReportHtml(data, { env: options.env });
-  const [markdownPath, htmlPath] = await Promise.all([
+  const writes: Array<Promise<string>> = [
     writeFileAtomic(options.markdownPath ?? DEFAULT_MORNING_REPORT_MD_PATH, markdown),
     writeFileAtomic(options.htmlPath ?? DEFAULT_MORNING_REPORT_HTML_PATH, html),
-  ]);
-  return { markdownPath, htmlPath, markdown, html };
+  ];
+  let prSummary: string | undefined;
+  if (options.prSummaryPath !== undefined) {
+    prSummary = renderPrSummaryMarkdown(data, { env: options.env });
+    writes.push(writeFileAtomic(options.prSummaryPath, prSummary));
+  }
+  const [markdownPath, htmlPath, prSummaryPath] = await Promise.all(writes);
+  return {
+    markdownPath: markdownPath!,
+    htmlPath: htmlPath!,
+    markdown,
+    html,
+    ...(prSummaryPath !== undefined ? { prSummaryPath, prSummary } : {}),
+  };
 }
 
 export async function generateMorningReport(
@@ -68,6 +85,7 @@ export async function generateMorningReport(
   const written = await writeMorningReportFiles(data, {
     markdownPath: options.markdownPath,
     htmlPath: options.htmlPath,
+    ...(options.prSummaryPath !== undefined ? { prSummaryPath: options.prSummaryPath } : {}),
     env: options.env,
   });
   return { ...written, data };

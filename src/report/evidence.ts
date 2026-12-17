@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import {
   type ClusterAttemptRecord,
   type PersistedSurgeonState,
@@ -64,6 +66,18 @@ export interface VerifiedCommitRow {
   qualityGatePassed: boolean | null;
   qualityGateSummary: string;
   attempts: number;
+  testDiff?: string;
+}
+
+export interface ModuleScoreSummary {
+  module: string;
+  shardsTotal: number;
+  shardsVerified: number;
+  shardsDeferred: number;
+  mutantsKilledByNightshift: number;
+  baselineValidMutants: number;
+  baselineDetectedMutants: number;
+  scorePercent: number | null;
 }
 
 export type HonestStopCategory =
@@ -134,6 +148,7 @@ export interface MorningReportData {
     tokenSavings: { status: 'not_measured'; reason: string };
   };
   verifiedCommits: VerifiedCommitRow[];
+  moduleBreakdown: ModuleScoreSummary[];
   honestStops: HonestStopRow[];
   equivalentMutants: EquivalentMutantEvidence[];
   recovery: {
@@ -556,6 +571,19 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
   for (const shard of shards) {
     const surgeonState = (shard.surgeonState ?? {}) as PersistedSurgeonState;
     const clusters = surgeonState.clusters ?? {};
+    const originalByMutantKey = new Map<string, string>();
+    for (const rawCluster of shard.clusters ?? []) {
+      const cluster = rawCluster as MutantCluster;
+      for (const m of cluster.mutants ?? []) {
+        if (m.original !== undefined) {
+          originalByMutantKey.set(m.id, m.original);
+          originalByMutantKey.set(
+            mutantIdentityKey(shard.id, m.mutatorName, m.location.start.line, m.replacement),
+            m.original,
+          );
+        }
+      }
+    }
     for (const [clusterKey, cluster] of Object.entries(clusters)) {
       if (!cluster.verified || !cluster.commitSha) continue;
       const dedupeKey = `${shard.id}::${clusterKey}::${cluster.commitSha}`;
@@ -563,7 +591,13 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
       seenCommits.add(dedupeKey);
 
       const ev = cluster.verifiedEvidence;
-      const killedMutants = ev?.killedMutants ?? [];
+      const killedMutants = (ev?.killedMutants ?? []).map(m => {
+        const original =
+          m.original ??
+          originalByMutantKey.get(m.id) ??
+          originalByMutantKey.get(mutantIdentityKey(shard.id, m.mutatorName, m.line, m.replacement));
+        return original !== undefined ? { ...m, original } : m;
+      });
       for (const m of killedMutants) {
         killedIdentityKeys.add(mutantIdentityKey(shard.id, m.mutatorName, m.line, m.replacement));
       }
@@ -796,6 +830,7 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
       },
     },
     verifiedCommits,
+    moduleBreakdown: buildModuleBreakdown(shards, verifiedCommits),
     honestStops,
     equivalentMutants,
     recovery: {
@@ -828,7 +863,7 @@ export async function loadMorningReportData(options: {
     rawLogText = '';
   }
 
-  return buildMorningReportData({
+  const data = buildMorningReportData({
     checkpoint,
     rawLogText,
     ...(options.repoPath ? { repoPath: options.repoPath } : {}),
@@ -839,4 +874,108 @@ export async function loadMorningReportData(options: {
     ...(options.env ? { env: options.env } : {}),
     ...(options.now ? { now: options.now } : {}),
   });
+
+  await enrichVerifiedCommitDiffs(data.verifiedCommits, data.header.repoPath, options.env);
+  return data;
+}
+
+const execFileAsync = promisify(execFile);
+
+function extractModuleName(shardId: string): string {
+  const normalized = shardId.replaceAll('\\', '/').replace(/^\.\//, '');
+  const parts = normalized.split('/').filter(Boolean);
+  if (parts.length >= 3) return `${parts[0]}/${parts[1]}`;
+  if (parts.length === 2) return parts[0]!;
+  return 'root';
+}
+
+function buildModuleBreakdown(
+  shards: readonly ShardCheckpoint[],
+  verifiedCommits: readonly VerifiedCommitRow[],
+): ModuleScoreSummary[] {
+  const killedByShard = new Map<string, number>();
+  for (const commit of verifiedCommits) {
+    killedByShard.set(
+      commit.shardId,
+      (killedByShard.get(commit.shardId) ?? 0) + commit.killedMutants.length,
+    );
+  }
+
+  const byModule = new Map<
+    string,
+    {
+      shardsTotal: number;
+      shardsVerified: number;
+      shardsDeferred: number;
+      mutantsKilledByNightshift: number;
+      baselineValidMutants: number;
+      baselineDetectedMutants: number;
+    }
+  >();
+
+  for (const shard of shards) {
+    const mod = extractModuleName(shard.id);
+    const entry = byModule.get(mod) ?? {
+      shardsTotal: 0,
+      shardsVerified: 0,
+      shardsDeferred: 0,
+      mutantsKilledByNightshift: 0,
+      baselineValidMutants: 0,
+      baselineDetectedMutants: 0,
+    };
+    entry.shardsTotal += 1;
+    if (shard.state === 'VERIFIED') entry.shardsVerified += 1;
+    if (shard.state === 'DEFERRED_TO_HUMAN') entry.shardsDeferred += 1;
+    entry.mutantsKilledByNightshift += killedByShard.get(shard.id) ?? 0;
+    if (shard.statusCounts) {
+      const counts = shard.statusCounts as ComparableStatusCounts;
+      const valid =
+        (counts.killed ?? 0) +
+        (counts.timeout ?? 0) +
+        (counts.survived ?? 0) +
+        (counts.noCoverage ?? 0);
+      const detected = (counts.killed ?? 0) + (counts.timeout ?? 0);
+      entry.baselineValidMutants += valid;
+      entry.baselineDetectedMutants += detected;
+    }
+    byModule.set(mod, entry);
+  }
+
+  return [...byModule.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'en'))
+    .map(([module, stats]) => {
+      let scorePercent: number | null = null;
+      if (stats.baselineValidMutants > 0) {
+        const pct = ((stats.baselineDetectedMutants + stats.mutantsKilledByNightshift) / stats.baselineValidMutants) * 100;
+        scorePercent = Number(Math.min(100, pct).toFixed(2));
+      } else if (stats.shardsTotal > 0) {
+        scorePercent = Number(((stats.shardsVerified / stats.shardsTotal) * 100).toFixed(2));
+      }
+      return { module, ...stats, scorePercent };
+    });
+}
+
+async function enrichVerifiedCommitDiffs(
+  commits: VerifiedCommitRow[],
+  repoPath: string,
+  env?: NodeJS.ProcessEnv,
+): Promise<void> {
+  if (!repoPath || repoPath === 'unknown' || commits.length === 0) return;
+  for (const commit of commits) {
+    if (commit.testDiff !== undefined || !commit.commitSha || !commit.testPath) continue;
+    try {
+      const { stdout } = await execFileAsync(
+        'git',
+        ['show', '--no-color', '--unified=3', '--format=', commit.commitSha, '--', commit.testPath],
+        { cwd: repoPath, encoding: 'utf8', timeout: 1500, maxBuffer: 64 * 1024 },
+      );
+      const trimmed = stdout.trim();
+      if (trimmed.length > 0) {
+        const lines = trimmed.split(/\r?\n/).slice(0, 40);
+        commit.testDiff = redactSecrets(lines.join('\n'), env);
+      }
+    } catch {
+      // Git commit may be synthetic in tests or unavailable offline; fallback diff is rendered in UI.
+    }
+  }
 }

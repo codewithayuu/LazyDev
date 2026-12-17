@@ -176,6 +176,19 @@ describe('morningReport renderers & atomic writer', () => {
     expect(html1).toContain('$0.0042');
     expect(html1).toContain('ts-nowrap');
     expect(html1).toContain('<details>');
+    expect(html1).toContain('#0b0f17');
+    expect(html1).toContain('#111827');
+    expect(html1).toContain('Module Mutation Scores');
+    expect(html1).toContain('role="progressbar"');
+    expect(html1).toContain('src/array');
+    expect(html1).toContain('Mutant Diff');
+    expect(html1).toContain('New Test Diff');
+    expect(html1).toContain('id="play-briefing"');
+    expect(html1).toContain('speechSynthesis');
+    expect(html1).toContain('data-filter="verified"');
+    expect(html1).toContain('data-filter="deferred"');
+    expect(html1).toContain('data-filter="equivalent"');
+    expect(html1).toContain('data-filter="recovery"');
   });
 
   it('omits unsupported projection when verified kills lack baseline identity matches', () => {
@@ -311,6 +324,8 @@ describe('morningReport renderers & atomic writer', () => {
     expect(html).toContain('Needs Review');
     expect(html).toContain('Incomplete (patching)');
     expect(html).toContain('Equivalent Mutant');
+    expect(html).toContain('Copy Tirion Resume Command');
+    expect(html).toContain('data-copy-cmd=');
   });
 
   it('handles empty and legacy inputs without inventing scores or costs', () => {

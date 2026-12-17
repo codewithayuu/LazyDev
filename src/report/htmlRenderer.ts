@@ -1,6 +1,7 @@
 import type {
   ExecutionBoundary,
   HonestStopCategory,
+  HonestStopRow,
   MorningReportData,
   OverallQualityGate,
   RecoveryTimelineEvent,
@@ -25,10 +26,10 @@ export interface RenderHtmlOptions {
 
 const CSS = `
 :root {
-  --bg: #0b1017;
-  --surface: #121923;
-  --surface-2: #182230;
-  --border: #283548;
+  --bg: #0b0f17;
+  --surface: #111827;
+  --surface-2: #1a2333;
+  --border: #263244;
   --text: #e6edf3;
   --muted: #9fb0c3;
   --accent: #58a6ff;
@@ -349,7 +350,131 @@ summary {
   margin-bottom: 1rem;
 }
 
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.filter-tab {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-tab.is-active {
+  background: var(--accent);
+  color: #0b0f17;
+  border-color: var(--accent);
+}
+
+.module-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.module-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) 1fr auto;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.module-bar-track {
+  height: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.module-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--ok));
+  border-radius: 999px;
+}
+
+.module-stats {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.diff-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.diff-card-header {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.diff-pre {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-del { color: var(--bad); }
+.diff-add { color: var(--ok); }
+
+.copy-btn {
+  margin-top: 0.45rem;
+  background: var(--surface-2);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.copy-btn.is-copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.briefing-status {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.is-hidden {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .diff-grid, .module-row {
+    grid-template-columns: 1fr;
+  }
   .container {
     padding: 0.9rem 0.75rem 2rem;
   }
@@ -456,7 +581,9 @@ function renderHeader(data: MorningReportData, env?: NodeJS.ProcessEnv): string 
         <span class="badge ${boundaryBadgeClass(header.executionBoundary)}">${escapeHtml(boundaryLabel, env)}</span>
         <span class="badge ${gateBadgeClass(header.overallQualityGate)}">Quality Gate: ${escapeHtml(gateLabel, env)}</span>
         ${shiftBadge}
+        <button type="button" class="theme-btn" id="play-briefing">Play 20s Morning Briefing</button>
         <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false">Toggle Light/Dark</button>
+        <span id="briefing-status" class="briefing-status" role="status" aria-live="polite"></span>
       </div>
     </div>
     <div class="banner ${boundaryBannerClass(header.executionBoundary)}" role="status">
@@ -549,6 +676,53 @@ function renderKpis(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
   </section>`;
 }
 
+function renderFilterBar(): string {
+  return `
+  <nav class="filter-bar" aria-label="Report section filters">
+    <button type="button" class="filter-tab is-active" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="filter-tab" data-filter="verified" aria-pressed="false">Verified</button>
+    <button type="button" class="filter-tab" data-filter="deferred" aria-pressed="false">Deferred / Honest Stops</button>
+    <button type="button" class="filter-tab" data-filter="equivalent" aria-pressed="false">Equivalent Skipped</button>
+    <button type="button" class="filter-tab" data-filter="recovery" aria-pressed="false">Crash Recovery</button>
+  </nav>`;
+}
+
+function renderModuleBreakdown(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
+  if (data.moduleBreakdown.length === 0) {
+    return '';
+  }
+
+  const rowsHtml = data.moduleBreakdown
+    .map(mod => {
+      const pct = mod.scorePercent ?? 0;
+      const pctLabel = mod.scorePercent !== null ? `${mod.scorePercent.toFixed(1)}%` : 'N/A';
+      return `
+      <div class="module-row">
+        <div><code class="path-code">${escapeHtml(mod.module, env)}</code></div>
+        <div class="module-bar-track" role="progressbar" aria-label="${escapeHtml(mod.module, env)} mutation score" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="module-bar-fill" style="width: ${pct}%"></div>
+        </div>
+        <div class="module-stats">
+          <strong>${escapeHtml(pctLabel, env)}</strong> &middot; ${mod.shardsVerified}/${mod.shardsTotal} verified &middot; ${mod.mutantsKilledByNightshift} killed
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  return `
+  <section class="section" data-section-group="verified" aria-labelledby="modules-heading">
+    <h2 class="section-title" id="modules-heading">Module Mutation Scores</h2>
+    <div class="module-list">${rowsHtml}</div>
+  </section>`;
+}
+
+function buildTirionResumeCommand(stop: HonestStopRow, repoPath: string): string {
+  const safeRepo = repoPath.replaceAll('"', '\\"');
+  const safeShard = stop.shardId.replaceAll('"', '\\"');
+  const safeReason = stop.reason.replace(/\s+/g, ' ').slice(0, 140).replaceAll('"', '\\"');
+  return `tirion --cd "${safeRepo}" --prompt "Resume deferred shard ${safeShard} (${safeReason}). Write targeted Vitest tests to kill surviving mutants."`;
+}
+
 function renderHumanAttention(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
   const { humanStops } = partitionHonestStops(data.honestStops);
   if (humanStops.length === 0) {
@@ -557,7 +731,7 @@ function renderHumanAttention(data: MorningReportData, env?: NodeJS.ProcessEnv):
         ? 'No shards recorded in this shift.'
         : 'No shards require human attention.';
     return `
-  <section class="section" aria-labelledby="stops-heading">
+  <section class="section" data-section-group="deferred" aria-labelledby="stops-heading">
     <h2 class="section-title" id="stops-heading">Needs Human Attention</h2>
     <p class="empty-state">${emptyMsg}</p>
   </section>`;
@@ -593,19 +767,23 @@ function renderHumanAttention(data: MorningReportData, env?: NodeJS.ProcessEnv):
               </ul>
             </details>`;
 
+      const resumeCmd = buildTirionResumeCommand(stop, data.header.repoPath);
       return `
         <tr>
           <td><code class="path-code">${escapeHtml(stop.shardId, env)}</code></td>
           <td><span class="badge ${stopBadgeClass(stop.category)}">${escapeHtml(statusLabel, env)}</span></td>
           <td>${stop.attempts}</td>
           <td>${escapeHtml(stop.reason, env)}${detailsHtml}</td>
-          <td>${escapeHtml(stop.recommendedAction, env)}</td>
+          <td>
+            <div>${escapeHtml(stop.recommendedAction, env)}</div>
+            <button type="button" class="copy-btn" data-copy-cmd="${escapeHtml(resumeCmd, env)}">Copy Tirion Resume Command</button>
+          </td>
         </tr>`;
     })
     .join('');
 
   return `
-  <section class="section" aria-labelledby="stops-heading">
+  <section class="section" data-section-group="deferred" aria-labelledby="stops-heading">
     <h2 class="section-title" id="stops-heading">Needs Human Attention</h2>
     <div class="table-wrap" role="region" aria-label="Needs human attention table" tabindex="0">
       <table>
@@ -624,10 +802,52 @@ function renderHumanAttention(data: MorningReportData, env?: NodeJS.ProcessEnv):
   </section>`;
 }
 
+function renderMutantVsTestDiff(row: VerifiedCommitRow, env?: NodeJS.ProcessEnv): string {
+  const mutantLines =
+    row.killedMutants.length === 0
+      ? '<span class="diff-add">+ No individual mutant details recorded</span>'
+      : row.killedMutants
+          .map(m => {
+            const header = `# ${escapeHtml(m.id, env)} (${escapeHtml(m.mutatorName, env)} @ L${m.line})`;
+            const origLine =
+              m.original !== undefined
+                ? `<span class="diff-del">- ${escapeHtml(m.original, env)}</span>\n`
+                : '';
+            const replLine = `<span class="diff-add">+ ${escapeHtml(m.replacement, env)}</span>`;
+            return `${header}\n${origLine}${replLine}`;
+          })
+          .join('\n');
+
+  const testDiffRaw =
+    row.testDiff ??
+    `+++ b/${row.testPath} (${row.commitSha})\n+ Verified by Vitest: ${row.vitestSummary}\n+ Quality Gate: ${row.qualityGateSummary}`;
+  const testDiffHtml = testDiffRaw
+    .split(/\r?\n/)
+    .map(line => {
+      const escaped = escapeHtml(line, env);
+      if (line.startsWith('+') && !line.startsWith('+++')) return `<span class="diff-add">${escaped}</span>`;
+      if (line.startsWith('-') && !line.startsWith('---')) return `<span class="diff-del">${escaped}</span>`;
+      return escaped;
+    })
+    .join('\n');
+
+  return `
+    <div class="diff-grid">
+      <div class="diff-card">
+        <div class="diff-card-header">Mutant Diff</div>
+        <pre class="diff-pre">${mutantLines}</pre>
+      </div>
+      <div class="diff-card">
+        <div class="diff-card-header">New Test Diff (${escapeHtml(row.testPath, env)})</div>
+        <pre class="diff-pre">${testDiffHtml}</pre>
+      </div>
+    </div>`;
+}
+
 function renderVerifiedCommits(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
   if (data.verifiedCommits.length === 0) {
     return `
-  <section class="section" aria-labelledby="commits-heading">
+  <section class="section" data-section-group="verified" aria-labelledby="commits-heading">
     <h2 class="section-title" id="commits-heading">Verified Commits &amp; Mutant Evidence</h2>
     <p class="empty-state">No verified commits recorded.</p>
   </section>`;
@@ -669,6 +889,7 @@ function renderVerifiedCommits(data: MorningReportData, env?: NodeJS.ProcessEnv)
                 <li><strong>Quality Gate:</strong> ${escapeHtml(row.qualityGateSummary, env)}</li>
                 ${mutantsList}
               </ul>
+              ${renderMutantVsTestDiff(row, env)}
             </details>
           </td>
         </tr>`;
@@ -676,7 +897,7 @@ function renderVerifiedCommits(data: MorningReportData, env?: NodeJS.ProcessEnv)
     .join('');
 
   return `
-  <section class="section" aria-labelledby="commits-heading">
+  <section class="section" data-section-group="verified" aria-labelledby="commits-heading">
     <h2 class="section-title" id="commits-heading">Verified Commits &amp; Mutant Evidence</h2>
     <div class="table-wrap" role="region" aria-label="Verified commits table" tabindex="0">
       <table>
@@ -728,7 +949,7 @@ function renderEquivalentMutants(data: MorningReportData, env?: NodeJS.ProcessEn
     .join('');
 
   return `
-  <section class="section" aria-labelledby="equiv-heading">
+  <section class="section" data-section-group="equivalent" aria-labelledby="equiv-heading">
     <h2 class="section-title" id="equiv-heading">Equivalent Mutants Excluded (Prefilter)</h2>
     <div class="table-wrap" role="region" aria-label="Equivalent mutants excluded by prefilter" tabindex="0">
       <table>
@@ -766,7 +987,7 @@ function renderNoActionable(data: MorningReportData, env?: NodeJS.ProcessEnv): s
     .join('');
 
   return `
-  <section class="section" aria-labelledby="noop-heading">
+  <section class="section" data-section-group="deferred" aria-labelledby="noop-heading">
     <h2 class="section-title" id="noop-heading">Already Covered (No Actionable Mutants)</h2>
     <div class="table-wrap" role="region" aria-label="Already covered shards table" tabindex="0">
       <table>
@@ -825,7 +1046,7 @@ function renderRecovery(data: MorningReportData, env?: NodeJS.ProcessEnv): strin
         </div>`;
 
   return `
-  <section class="section" aria-labelledby="recovery-heading">
+  <section class="section" data-section-group="recovery" aria-labelledby="recovery-heading">
     <h2 class="section-title" id="recovery-heading">Crash-Recovery Proof</h2>
     <div class="recovery-meta">
       <div class="meta-item">
@@ -849,17 +1070,100 @@ function renderRecovery(data: MorningReportData, env?: NodeJS.ProcessEnv): strin
   </section>`;
 }
 
-const THEME_SCRIPT = `
+function buildBriefingPayload(data: MorningReportData): string {
+  const payload = {
+    verifiedShards: data.kpis.shardsVerified,
+    mutantsKilled: data.kpis.mutantsKilledByNightshift,
+    deferredCount: data.kpis.shardsDeferred,
+    recoveryEvents: data.recovery.events.length,
+    qualityGate: formatGateLabel(data.header.overallQualityGate),
+  };
+  return JSON.stringify(payload).replaceAll('<', '\\u003c');
+}
+
+const DASHBOARD_SCRIPT = `
 (function () {
   var btn = document.getElementById('theme-toggle');
-  if (!btn) return;
-  var root = document.documentElement;
-  btn.addEventListener('click', function () {
-    var current = root.getAttribute('data-theme');
-    var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-    var next = current ? (current === 'light' ? 'dark' : 'light') : (prefersLight ? 'dark' : 'light');
-    root.setAttribute('data-theme', next);
-    btn.setAttribute('aria-pressed', next === 'light' ? 'true' : 'false');
+  if (btn) {
+    var root = document.documentElement;
+    btn.addEventListener('click', function () {
+      var current = root.getAttribute('data-theme');
+      var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      var next = current ? (current === 'light' ? 'dark' : 'light') : (prefersLight ? 'dark' : 'light');
+      root.setAttribute('data-theme', next);
+      btn.setAttribute('aria-pressed', next === 'light' ? 'true' : 'false');
+    });
+  }
+
+  var tabs = document.querySelectorAll('.filter-tab');
+  var sections = document.querySelectorAll('[data-section-group]');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var filter = tab.getAttribute('data-filter') || 'all';
+      tabs.forEach(function (other) {
+        var active = other === tab;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      sections.forEach(function (sec) {
+        var group = sec.getAttribute('data-section-group');
+        var visible = filter === 'all' || group === filter;
+        sec.classList.toggle('is-hidden', !visible);
+      });
+    });
+  });
+
+  var briefBtn = document.getElementById('play-briefing');
+  var briefStatus = document.getElementById('briefing-status');
+  var briefDataEl = document.getElementById('briefing-data');
+  if (briefBtn && briefStatus && briefDataEl) {
+    briefBtn.addEventListener('click', function () {
+      if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+        briefStatus.textContent = 'Speech synthesis unsupported in this browser.';
+        return;
+      }
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        briefStatus.textContent = 'Briefing stopped.';
+        return;
+      }
+      var info = JSON.parse(briefDataEl.textContent || '{}');
+      var text = 'Good morning. Stryker Nightshift report: ' +
+        (info.verifiedShards || 0) + ' shards verified, ' +
+        (info.mutantsKilled || 0) + ' mutants killed, ' +
+        (info.deferredCount || 0) + ' shards deferred for review, and ' +
+        (info.recoveryEvents || 0) + ' crash recovery events recorded. Quality gate: ' +
+        (info.qualityGate || 'Unknown') + '.';
+      var utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.rate = 1.05;
+      utterance.onend = function () { briefStatus.textContent = 'Briefing complete.'; };
+      briefStatus.textContent = 'Playing 20s briefing...';
+      window.speechSynthesis.speak(utterance);
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var target = ev.target;
+    if (!target || !target.classList || !target.classList.contains('copy-btn')) return;
+    var cmd = target.getAttribute('data-copy-cmd') || '';
+    var markCopied = function () {
+      target.textContent = 'Copied!';
+      target.classList.add('is-copied');
+      setTimeout(function () {
+        target.textContent = 'Copy Tirion Resume Command';
+        target.classList.remove('is-copied');
+      }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(markCopied, function () {});
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = cmd;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); markCopied(); } catch (_) {}
+      document.body.removeChild(ta);
+    }
   });
 })();
 `;
@@ -882,13 +1186,16 @@ export function renderMorningReportHtml(
   <main class="container">
     ${renderHeader(data, env)}
     ${renderKpis(data, env)}
+    ${renderFilterBar()}
+    ${renderModuleBreakdown(data, env)}
     ${renderHumanAttention(data, env)}
     ${renderVerifiedCommits(data, env)}
     ${renderEquivalentMutants(data, env)}
     ${renderNoActionable(data, env)}
     ${renderRecovery(data, env)}
   </main>
-  <script>${THEME_SCRIPT}</script>
+  <script id="briefing-data" type="application/json">${buildBriefingPayload(data)}</script>
+  <script>${DASHBOARD_SCRIPT}</script>
 </body>
 </html>
 `;
