@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.0",
+  "files": {
+    "src/array/alphabetical.ts": {
+      "language": "typescript",
+      "source": "/**\n * Sort an array without modifying it and return the newly sorted\n * value. Allows for a string sorting value.\n *\n * @see https://radashi.js.org/reference/array/alphabetical\n * @version 12.1.0\n */\nexport function alphabetical<T>(\n  array: readonly T[],\n  getter: (item: T) => string,\n  direction: 'asc' | 'desc' = 'asc',\n): T[] {\n  const asc = (a: T, b: T) => `${getter(a)}`.localeCompare(getter(b))\n  const dsc = (a: T, b: T) => `${getter(b)}`.localeCompare(getter(a))\n  return array.slice().sort(direction === 'desc' ? dsc : asc)\n}\n",
+      "mutants": [
+        {
+          "id": "mutant-001",
+          "mutatorName": "MethodExpression",
+          "replacement": "getter(b)",
+          "location": { "start": { "line": 13, "column": 34 }, "end": { "line": 13, "column": 43 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-002",
+          "mutatorName": "MethodExpression",
+          "replacement": "toLocaleString",
+          "location": { "start": { "line": 13, "column": 46 }, "end": { "line": 13, "column": 59 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-003",
+          "mutatorName": "MethodExpression",
+          "replacement": "getter(a)",
+          "location": { "start": { "line": 14, "column": 34 }, "end": { "line": 14, "column": 43 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-004",
+          "mutatorName": "MethodExpression",
+          "replacement": "toLocaleString",
+          "location": { "start": { "line": 14, "column": 46 }, "end": { "line": 14, "column": 59 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-005",
+          "mutatorName": "MethodExpression",
+          "replacement": "array",
+          "location": { "start": { "line": 15, "column": 10 }, "end": { "line": 15, "column": 23 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-006",
+          "mutatorName": "MethodExpression",
+          "replacement": "map",
+          "location": { "start": { "line": 15, "column": 24 }, "end": { "line": 15, "column": 28 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-007",
+          "mutatorName": "EqualityOperator",
+          "replacement": "direction !== 'desc'",
+          "location": { "start": { "line": 15, "column": 29 }, "end": { "line": 15, "column": 49 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-008",
+          "mutatorName": "StringLiteral",
+          "replacement": "'asc'",
+          "location": { "start": { "line": 15, "column": 43 }, "end": { "line": 15, "column": 49 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-009",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "asc",
+          "location": { "start": { "line": 15, "column": 52 }, "end": { "line": 15, "column": 55 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-010",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "dsc",
+          "location": { "start": { "line": 15, "column": 58 }, "end": { "line": 15, "column": 61 } },
+          "status": "Killed",
+          "statusReason": "Tests ran: 1 failed, 0 passed"
+        },
+        {
+          "id": "mutant-011",
+          "mutatorName": "MethodExpression",
+          "replacement": "getter()",
+          "location": { "start": { "line": 13, "column": 60 }, "end": { "line": 13, "column": 69 } },
+          "status": "Survived",
+          "statusReason": "Tests ran: 1 passed, 0 failed"
+        },
+        {
+          "id": "mutant-012",
+          "mutatorName": "MethodExpression",
+          "replacement": "getter()",
+          "location": { "start": { "line": 14, "column": 60 }, "end": { "line": 14, "column": 69 } },
+          "status": "Survived",
+          "statusReason": "Tests ran: 1 passed, 0 failed"
+        }
+      ]
+    }
+  }
+}
