@@ -1,13 +1,29 @@
 {
   "name": "stryker-nightshift",
+  "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
+  "files": [
+    "src/**",
+    "scripts/**",
+    "templates/**",
+    "tests/fixtures/**",
+    "tsconfig.json",
+    "sonar-project.properties",
+    ".env.example"
+  ],
   "scripts": {
-    "start": "tsx quickstart.ts",
+    "start": "tsx src/cli.ts",
+    "nightshift": "tsx scripts/nightshift.ts",
+    "quickstart": "node scripts/test-pull-the-plug.mjs",
+    "build": "tsc --noEmit false --outDir dist",
     "typecheck": "tsc --noEmit",
-    "validate": "omega validate --spec omega.agent.json --json",
-    "workflow": "omega workflow run omega.workflow.json --input \"hello\" --json",
-    "framework": "omega framework check .omega/framework/*/omega.framework.json --json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:pull-the-plug": "node scripts/test-pull-the-plug.mjs",
+    "sonar:check": "tsx scripts/sonar-orchestrator.ts --check",
+    "sonar:analyze": "tsx scripts/sonar-orchestrator.ts --analyze",
     "check:scaffold": "tsx scripts/check-scaffold.ts",
     "prepack": "npm run check:scaffold"
   },
@@ -17,8 +33,11 @@
     "@future-agi/omega-sdk": "^1.4.2"
   },
   "devDependencies": {
+    "@sonar/scan": "5.1.0",
     "@types/node": "^22.15.21",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
   }
 }

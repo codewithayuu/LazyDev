@@ -1,9 +1,9 @@
-.omega/*
-!.omega/first-run.json
-!.omega/first-run-evidence.json
-!.omega/framework/
+.omega/
+.scannerwork/*
 node_modules/
 dist/
+coverage/
+runs/
 .env
 .env.*
 !.env.example
@@ -11,3 +11,4 @@ dist/
 .nightshift-worktrees/
 reports/
 .omega/
+.scannerwork/
