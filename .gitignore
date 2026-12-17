@@ -1,0 +1,13 @@
+.omega/*
+!.omega/first-run.json
+!.omega/first-run-evidence.json
+!.omega/framework/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.stryker-tmp/
+.nightshift-worktrees/
+reports/
+.omega/
