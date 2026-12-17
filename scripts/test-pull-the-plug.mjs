@@ -103,8 +103,9 @@ async function main() {
       const mutate = args[args.indexOf('--mutate') + 1] || '';
       const [filePart] = mutate.split(':');
       const isScoped = mutate.includes(':');
+      const isFinalRescan = process.cwd().includes('final-rescan');
       const runLabel = process.env.SIM_RUN_LABEL || 'unknown';
-      appendFileSync(${JSON.stringify(callsLog)}, JSON.stringify({ tool: 'stryker', run: runLabel, mutate, isScoped }) + '\\n');
+      appendFileSync(${JSON.stringify(callsLog)}, JSON.stringify({ tool: 'stryker', run: runLabel, mutate, isScoped, isFinalRescan }) + '\\n');
       const idx = filePart.includes('s1') ? 1 : filePart.includes('s2') ? 2 : 3;
       const src = 'export const s' + idx + ' = (x: number) => (x > 0 ? x + ' + idx + ' : 0);\\n';
       const reportPath = join(process.cwd(), 'reports', 'mutation', 'mutation.json');
@@ -371,7 +372,7 @@ async function main() {
       .map(line => JSON.parse(line));
     const run2Calls = calls.slice(callsCountAfterRun1);
     const run2Tirion = run2Calls.filter(c => c.tool === 'tirion').map(c => c.shardId);
-    const run2StrykerScan = run2Calls.filter(c => c.tool === 'stryker' && !c.isScoped);
+    const run2StrykerScan = run2Calls.filter(c => c.tool === 'stryker' && !c.isScoped && !c.isFinalRescan);
     assert(run2Tirion.length === 1 && run2Tirion[0] === 'src/s3.ts', `Expected Run 2 Tirion only for s3, got ${JSON.stringify(run2Tirion)}`);
     assert(run2StrykerScan.length === 0, `Expected 0 baseline Stryker scans on Run 2, got ${run2StrykerScan.length}`);
 

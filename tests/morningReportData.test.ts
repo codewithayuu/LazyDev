@@ -454,4 +454,9 @@ it('handles mixed Stryker statuses, partial missing baseline, legacy verified co
   });
   expect(measuredFinal.header.executionBoundary).toBe('live');
   expect(measuredFinal.kpis.mutationScoreAfter).toEqual({ value: 87.5, status: 'measured' });
+
+  // Persisted checkpoint.liveProvenance=true attests Live Run even without options.liveProvenance
+  const attestedCheckpoint = { ...noSimCheckpoint, liveProvenance: true };
+  const attestedLive = buildMorningReportData({ checkpoint: attestedCheckpoint });
+  expect(attestedLive.header.executionBoundary).toBe('live');
 });

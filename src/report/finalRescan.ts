@@ -1,7 +1,10 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { INTEGRATION_BRANCH } from '../git/worktree.js';
+import { INTEGRATION_BRANCH, createShardWorktree, removeShardWorktree } from '../git/worktree.js';
+import { runStryker } from '../stryker/runner.js';
+import type { StatusCounts, StrykerExec } from '../stryker/types.js';
 import type {
   Checkpoint,
   CheckpointStore,
@@ -16,7 +19,6 @@ import {
   isValidBaselineFingerprint,
 } from '../stryker/fingerprint.js';
 import { parseMutationReport } from '../stryker/parser.js';
-import type { StatusCounts } from '../stryker/types.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -288,4 +290,69 @@ export async function ingestFinalRescanEvidence(
 
   const updated = await options.store.saveFinalRescan(finalRescan);
   return { checkpoint: updated, finalRescan };
+}
+
+export interface RunFinalRescanForShiftOptions {
+  store: CheckpointStore;
+  repoPath: string;
+  integrationBranch?: string;
+  strykerExec?: StrykerExec;
+  runStrykerFn?: typeof runStryker;
+  reportPath?: string;
+  now?: () => Date;
+}
+
+export async function runFinalRescanForShift(
+  options: RunFinalRescanForShiftOptions,
+): Promise<IngestFinalRescanResult | null> {
+  const checkpoint = await options.store.load();
+  if (!checkpoint) return null;
+
+  const verifiedShards = Object.values(checkpoint.shards).filter(
+    s => s.state === 'VERIFIED' && typeof s.commitSha === 'string' && s.commitSha.length > 0,
+  );
+  if (verifiedShards.length === 0) return null;
+
+  const repoRoot = resolve(options.repoPath);
+  const integrationBranch = options.integrationBranch ?? INTEGRATION_BRANCH;
+  const integrationHead = (await gitStdout(repoRoot, ['rev-parse', '--verify', integrationBranch])).trim();
+
+  if (checkpoint.finalRescan?.integrationHead === integrationHead) {
+    return { checkpoint, finalRescan: checkpoint.finalRescan };
+  }
+
+  const strykerFn = options.runStrykerFn ?? runStryker;
+  const worktree = await createShardWorktree(repoRoot, 'final-rescan', {
+    baseBranch: integrationBranch,
+  });
+
+  try {
+    const combinedFiles: Record<string, unknown> = {};
+    for (const shardId of Object.keys(checkpoint.shards)) {
+      const res = await strykerFn({
+        repoPath: worktree.worktreePath,
+        mutate: shardId,
+        force: true,
+        ...(options.reportPath ? { reportPath: options.reportPath } : {}),
+        ...(options.strykerExec ? { exec: options.strykerExec } : {}),
+      });
+      const rawJson = JSON.parse(await readFile(res.reportPath, 'utf8')) as {
+        files?: Record<string, unknown>;
+      };
+      if (rawJson.files && Object.hasOwn(rawJson.files, shardId)) {
+        combinedFiles[shardId] = rawJson.files[shardId];
+      }
+    }
+
+    return await ingestFinalRescanEvidence({
+      store: options.store,
+      repoPath: repoRoot,
+      rawMutationReport: JSON.stringify({ schemaVersion: '1.0', files: combinedFiles }),
+      integrationBranch,
+      expectedIntegrationHead: integrationHead,
+      now: options.now,
+    });
+  } finally {
+    await removeShardWorktree(repoRoot, worktree.worktreePath, worktree.branchName).catch(() => undefined);
+  }
 }

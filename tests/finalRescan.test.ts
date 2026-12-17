@@ -8,7 +8,7 @@ import { runCli, type CliIO } from '../src/cli.js';
 import { runScoutPhase } from '../src/crew/scout.js';
 import { INTEGRATION_BRANCH } from '../src/git/worktree.js';
 import { loadMorningReportData } from '../src/report/evidence.js';
-import { FinalRescanError, ingestFinalRescanEvidence } from '../src/report/finalRescan.js';
+import { FinalRescanError, ingestFinalRescanEvidence, runFinalRescanForShift } from '../src/report/finalRescan.js';
 import { runScan } from '../src/scan.js';
 import { CheckpointStore } from '../src/state/checkpoint.js';
 import { Logger } from '../src/state/logger.js';
@@ -385,5 +385,44 @@ describe('finalRescan evidence ingestion & offline report regeneration', () => {
       value: null,
       status: 'unknown',
     });
+  });
+
+  it('runs default final rescan on promoted integration branch via runFinalRescanForShift', async () => {
+    const { store, promotedSha } = await seedVerifiedCheckpoint(true);
+    const rescanResult = await runFinalRescanForShift({
+      store,
+      repoPath: repoDir,
+      runStrykerFn: async ({ repoPath: wtPath, mutate }) => {
+        const reportPath = join(wtPath, 'reports', 'mutation', 'mutation.json');
+        await mkdir(join(wtPath, 'reports', 'mutation'), { recursive: true });
+        await writeFile(reportPath, makeFullMutationReport({ actionableStatus: 'Killed' }), 'utf8');
+        const report = parseMutationReport(makeFullMutationReport({ actionableStatus: 'Killed' }), mutate);
+        return {
+          command: 'stryker',
+          args: ['run'],
+          reportPath,
+          report,
+          clusters: [],
+          statusCounts: {
+            total: 12,
+            actionable: 1,
+            killed: 11,
+            timeout: 0,
+            survived: 1,
+            noCoverage: 0,
+            compileError: 0,
+            ignored: 0,
+            runtimeError: 0,
+            pending: 0,
+            byStatus: { Killed: 11, Timeout: 0, Survived: 1, NoCoverage: 0, CompileError: 0, Ignored: 0, RuntimeError: 0, Pending: 0 },
+          },
+        };
+      },
+    });
+
+    expect(rescanResult).not.toBeNull();
+    expect(rescanResult?.finalRescan.integrationHead).toBe(promotedSha);
+    const data = await loadMorningReportData({ statePath, logPath });
+    expect(data.kpis.mutationScoreAfter).toEqual({ value: 91.67, status: 'measured' });
   });
 });

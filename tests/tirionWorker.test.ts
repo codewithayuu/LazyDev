@@ -426,3 +426,11 @@ it('redacts secrets echoed inside payload error fields', () => {
   expect((caught as Error).message).not.toContain(secret);
   expect((caught as Error).message).toContain('[REDACTED]');
 });
+
+it('includes strict append-only and suppression-free rules in Surgeon prompt', () => {
+  expect(context.prompt).toContain('Only append a new test(...) block at the end of the existing describe(...) block');
+  expect(context.prompt).toContain('without modifying, removing, or moving existing tests or setup statements');
+  for (const forbidden of ['eslint-disable', '@ts-expect-error', '@ts-ignore', 'vitest-disable', 'NOSONAR']) {
+    expect(context.prompt).toContain(forbidden);
+  }
+});

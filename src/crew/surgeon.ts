@@ -42,6 +42,7 @@ export interface SurgeonOptions {
   repoPath: string;
   shard: ShardCheckpoint;
   clusterKey?: string;
+  focusedCluster?: MutantCluster;
   store?: CheckpointStore;
   logger?: Logger;
   retryFeedback?: string;
@@ -242,7 +243,7 @@ export async function runSurgeon(options: SurgeonOptions): Promise<SurgeonCandid
       repoPath: worktree.worktreePath,
       sourcePath: liveShard.id,
       testPath,
-      cluster,
+      cluster: options.focusedCluster ?? cluster,
     });
   } catch (error) {
     await removeShardWorktree(options.repoPath, worktree.worktreePath, worktree.branchName).catch(() => undefined);

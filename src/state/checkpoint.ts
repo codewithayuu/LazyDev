@@ -104,6 +104,7 @@ export interface PersistedFinalRescan {
 export interface Checkpoint extends Timestamps {
   version: 1;
   repoPath?: string;
+  liveProvenance?: boolean;
   shards: Record<string, ShardCheckpoint>;
   finalRescan?: PersistedFinalRescan;
 }
@@ -147,6 +148,7 @@ function parseCheckpoint(text: string): Checkpoint {
   }
   if (!timestamp(data.createdAt) || !timestamp(data.updatedAt) || !record(data.shards) ||
       (data.repoPath !== undefined && (typeof data.repoPath !== 'string' || data.repoPath.length === 0)) ||
+      (data.liveProvenance !== undefined && typeof data.liveProvenance !== 'boolean') ||
       (data.finalRescan !== undefined && !record(data.finalRescan))) {
     throw new CheckpointError('CORRUPT_STATE', 'Invalid v1 checkpoint');
   }
@@ -308,6 +310,22 @@ export class CheckpointStore {
         ...state,
         updatedAt: now,
         finalRescan,
+      });
+    });
+  }
+
+  recordLiveProvenance(liveProvenance: boolean): Promise<Checkpoint> {
+    return serialize(this.path, async () => {
+      const state = await this.load();
+      if (!state) {
+        throw new CheckpointError('CORRUPT_STATE', 'Cannot record liveProvenance without an existing checkpoint');
+      }
+      if (state.liveProvenance === liveProvenance) return state;
+      const now = new Date().toISOString();
+      return persist(this.path, {
+        ...state,
+        updatedAt: now,
+        liveProvenance,
       });
     });
   }

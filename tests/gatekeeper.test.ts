@@ -626,3 +626,124 @@ it('preserves nested describe tree, hooks, and preexisting setup while rejecting
     await removeShardWorktree(nestedRepo, wt.worktreePath, wt.branchName).catch(() => undefined);
   }
 });
+
+it('allows try/catch, for/while loops, and local const/let inside newly appended tests while blocking empty/weakened tests and suppressions', async () => {
+  const controlFlowRepo = join(tempRoot, 'control-flow-repo');
+  await mkdir(join(controlFlowRepo, 'src'), { recursive: true });
+  await mkdir(join(controlFlowRepo, 'tests'), { recursive: true });
+  await git(controlFlowRepo, ['init', '-b', 'main']);
+  await git(controlFlowRepo, ['config', 'user.name', 'Test User']);
+  await git(controlFlowRepo, ['config', 'user.email', 'test@example.com']);
+
+  const initialTest = [
+    'import { describe, expect, it } from "vitest";',
+    'describe("alpha", () => {',
+    '  it("existing", () => {',
+    '    expect(1).toBe(1);',
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+
+  await writeFile(join(controlFlowRepo, '.gitignore'), 'node_modules/\n', 'utf8');
+  await writeFile(join(controlFlowRepo, 'src', 'alpha.ts'), baseSource, 'utf8');
+  await writeFile(join(controlFlowRepo, 'tests', 'alpha.test.ts'), initialTest, 'utf8');
+  await git(controlFlowRepo, ['add', '.']);
+  await git(controlFlowRepo, ['commit', '-m', 'init']);
+
+  const wt = await createShardWorktree(controlFlowRepo, 'src/alpha.ts');
+  await installDummyStrykerBin(wt.worktreePath);
+
+  const passingStryker = makeStrykerExec([
+    {
+      id: 'k1', mutatorName: 'ConditionalExpression', replacement: 'true', status: 'Killed',
+      location: { start: { line: 1, column: 38 }, end: { line: 1, column: 43 } },
+    },
+    {
+      id: 'k2', mutatorName: 'ArithmeticOperator', replacement: 'x - 1', status: 'Killed',
+      location: { start: { line: 1, column: 46 }, end: { line: 1, column: 51 } },
+    },
+  ]);
+
+  try {
+    // 1. Allowed control flow (try/catch, for, while, const/let) inside newly appended test(...) / it(...)
+    const validControlFlowTest = initialTest.replace(
+      /\n\}\);\n$/,
+      [
+        '',
+        '  it("kills with try/catch, for, while, and local bindings", () => {',
+        '    const inputs = [1, 2];',
+        '    let sum = 0;',
+        '    for (const value of inputs) {',
+        '      sum += value;',
+        '    }',
+        '    let remaining = 1;',
+        '    while (remaining > 0) {',
+        '      remaining -= 1;',
+        '    }',
+        '    try {',
+        '      expect(sum).toBe(3);',
+        '    } catch (error) {',
+        '      expect(error).toBeUndefined();',
+        '    }',
+        '  });',
+        '});',
+        '',
+      ].join('\n'),
+    );
+    await writeFile(join(wt.worktreePath, 'tests', 'alpha.test.ts'), validControlFlowTest, 'utf8');
+    const allowed = await runGatekeeper({
+      worktree: wt,
+      expectedTestPath: 'tests/alpha.test.ts',
+      cluster: baselineCluster,
+      runTests: async () => ({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false }),
+      strykerExec: passingStryker,
+      runQualityCheck: async ({ diffHash }) => ({ passed: true, newIssues: 0, diffHash }),
+    });
+    expect(allowed.passed).toBe(true);
+
+    // 2. Empty test callback -> rejected
+    await writeFile(
+      join(wt.worktreePath, 'tests', 'alpha.test.ts'),
+      initialTest.replace(/\n\}\);\n$/, '\n  it("empty", () => {});\n});\n'),
+      'utf8',
+    );
+    expect(await runGatekeeper({
+      worktree: wt, expectedTestPath: 'tests/alpha.test.ts', cluster: baselineCluster,
+    })).toMatchObject({ passed: false, code: 'WEAKENED_TESTS' });
+
+    // 3. Bare expect() without matcher -> rejected
+    await writeFile(
+      join(wt.worktreePath, 'tests', 'alpha.test.ts'),
+      initialTest.replace(/\n\}\);\n$/, '\n  it("bare expect", () => { expect(1); });\n});\n'),
+      'utf8',
+    );
+    expect(await runGatekeeper({
+      worktree: wt, expectedTestPath: 'tests/alpha.test.ts', cluster: baselineCluster,
+    })).toMatchObject({ passed: false, code: 'WEAKENED_TESTS' });
+
+    // 4. Top-level for-loop outside test/it -> rejected
+    await writeFile(
+      join(wt.worktreePath, 'tests', 'alpha.test.ts'),
+      initialTest + 'for (const x of [1]) { it(`dyn-${x}`, () => { expect(x).toBe(1); }); }\n',
+      'utf8',
+    );
+    expect(await runGatekeeper({
+      worktree: wt, expectedTestPath: 'tests/alpha.test.ts', cluster: baselineCluster,
+    })).toMatchObject({ passed: false, code: 'WEAKENED_TESTS' });
+
+    // 5. Suppression comments (vitest-disable, eslint-disable, @ts-expect-error, @ts-ignore) -> rejected
+    for (const marker of ['// vitest-disable', '// eslint-disable-next-line', '// @ts-expect-error', '// @ts-ignore']) {
+      await writeFile(
+        join(wt.worktreePath, 'tests', 'alpha.test.ts'),
+        initialTest.replace(/\n\}\);\n$/, `\n  ${marker}\n  it("suppressed", () => { expect(1).toBe(1); });\n});\n`),
+        'utf8',
+      );
+      expect(await runGatekeeper({
+        worktree: wt, expectedTestPath: 'tests/alpha.test.ts', cluster: baselineCluster,
+      })).toMatchObject({ passed: false, code: 'WEAKENED_TESTS' });
+    }
+  } finally {
+    await removeShardWorktree(controlFlowRepo, wt.worktreePath, wt.branchName).catch(() => undefined);
+  }
+});

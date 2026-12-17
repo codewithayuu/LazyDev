@@ -584,3 +584,132 @@ it('fails closed on external integration branch divergence without overwriting e
   expect(await git(repoDir, ['rev-parse', INTEGRATION_BRANCH])).toBe(externalSha);
   expect(await git(repoDir, ['show', `${externalSha}:tests/alpha.test.ts`])).not.toContain('it("kills"');
 });
+
+it('runs focused single-mutant follow-up when partial kill leaves 1 survivor, succeeding when killed and deferring if it still fails', async () => {
+  const twoMutantSource = 'export const fnA = (x: number) => (x > 0 ? x + 1 : 0);\n';
+  await writeFile(join(repoDir, 'src', 'multi.ts'), twoMutantSource, 'utf8');
+  await git(repoDir, ['add', 'src/multi.ts']);
+  await git(repoDir, ['commit', '-m', 'single cluster two mutants']);
+
+  const buildClusterStrykerExec = (
+    onGatekeeperCall: (callIdx: number) => Array<{ id: string; mutatorName: string; replacement: string; status: 'Survived' | 'Killed'; colStart: number; colEnd: number }>,
+  ): StrykerExec => {
+    let callIdx = 0;
+    return async (_cmd, args, options) => {
+      const mutateArg = args[args.indexOf('--mutate') + 1] ?? '';
+      const filePath = mutateArg.split(':')[0]!;
+      const isScoped = mutateArg.includes(':');
+      const items = isScoped
+        ? onGatekeeperCall(++callIdx)
+        : [
+            { id: 'm-cond', mutatorName: 'ConditionalExpression', replacement: 'true', status: 'Survived' as const, colStart: 36, colEnd: 41 },
+            { id: 'm-arith', mutatorName: 'ArithmeticOperator', replacement: 'x - 1', status: 'Survived' as const, colStart: 44, colEnd: 49 },
+          ];
+      const reportPath = join(options.cwd, 'reports', 'mutation', 'mutation.json');
+      await mkdir(join(options.cwd, 'reports', 'mutation'), { recursive: true });
+      await writeFile(reportPath, JSON.stringify({
+        schemaVersion: '1.0',
+        files: {
+          [filePath]: {
+            source: twoMutantSource,
+            mutants: items.map(m => ({
+              id: m.id,
+              mutatorName: m.mutatorName,
+              replacement: m.replacement,
+              status: m.status,
+              location: { start: { line: 1, column: m.colStart }, end: { line: 1, column: m.colEnd } },
+            })),
+          },
+        },
+      }), 'utf8');
+      const future = new Date(Date.now() + 1_000);
+      await utimes(reportPath, future, future);
+      return { stdout: '', stderr: '', code: 0 };
+    };
+  };
+
+  // Case 1: Attempt 1 kills m-cond and leaves 1 survivor (m-arith); focused follow-up kills both -> VERIFIED
+  const storePass = new CheckpointStore(statePath);
+  const loggerPass = new Logger({ path: logPath });
+  const observedMutantCounts: number[] = [];
+  const observedFeedbacks: Array<string | undefined> = [];
+
+  const runWorkerPass: typeof runTirionWorker = async (opts) => {
+    observedMutantCounts.push(opts.context.mutants.length);
+    observedFeedbacks.push(opts.feedback);
+    const testFile = join(opts.worktree.worktreePath, 'tests', 'multi.test.ts');
+    const existing = await readFile(testFile, 'utf8');
+    await writeFile(
+      testFile,
+      existing + `it("kills attempt ${opts.attempt}", () => { expect(${opts.attempt}).toBe(${opts.attempt}); });\n`,
+      'utf8',
+    );
+    return {
+      attempt: opts.attempt,
+      sessionId: opts.sessionId ?? 'sess_partial_pass',
+      outcomeStatus: 'completed',
+      finalText: 'edited',
+      observedIdentity: {},
+      usage: { status: 'measured', inputTokens: 100, outputTokens: 50, reasoningOutputTokens: 0, estimatedUsdMicros: 10 },
+      verified: false,
+      worktreePath: opts.worktree.worktreePath,
+      args: [],
+    };
+  };
+
+  const passRes = await runNightshiftCrew({
+    repoPath: repoDir,
+    store: storePass,
+    logger: loggerPass,
+    executeGatekeeper: true,
+    strykerExec: buildClusterStrykerExec(() => []),
+    gatekeeperStrykerExec: buildClusterStrykerExec((callIdx) => (
+      callIdx === 1
+        ? [
+            { id: 'm-cond', mutatorName: 'ConditionalExpression', replacement: 'true', status: 'Killed', colStart: 36, colEnd: 41 },
+            { id: 'm-arith', mutatorName: 'ArithmeticOperator', replacement: 'x - 1', status: 'Survived', colStart: 44, colEnd: 49 },
+          ]
+        : [
+            { id: 'm-cond', mutatorName: 'ConditionalExpression', replacement: 'true', status: 'Killed', colStart: 36, colEnd: 41 },
+            { id: 'm-arith', mutatorName: 'ArithmeticOperator', replacement: 'x - 1', status: 'Killed', colStart: 44, colEnd: 49 },
+          ]
+    )),
+    runWorker: runWorkerPass,
+    runTests: async () => ({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false }),
+    runQualityCheck: async ({ diffHash }) => ({ passed: true, newIssues: 0, diffHash }),
+  });
+
+  expect(passRes.verified).toHaveLength(1);
+  expect(passRes.deferred).toEqual([]);
+  expect(observedMutantCounts).toEqual([2, 1]);
+  expect(observedFeedbacks[1]).toContain('Focused single-mutant follow-up');
+  expect(observedFeedbacks[1]).toContain('m-arith');
+  const savedPass = await storePass.load();
+  expect(savedPass?.shards['src/multi.ts']?.state).toBe('VERIFIED');
+  expect(savedPass?.shards['src/multi.ts']?.attempts).toBe(2);
+
+  // Case 2: Focused single-mutant follow-up still leaves 1 survivor -> defers cleanly
+  const failStatePath = join(tempRoot, '.omega', 'nightshift-fail-state.json');
+  const storeFail = new CheckpointStore(failStatePath);
+  const failRes = await runNightshiftCrew({
+    repoPath: repoDir,
+    store: storeFail,
+    logger: loggerPass,
+    executeGatekeeper: true,
+    strykerExec: buildClusterStrykerExec(() => []),
+    gatekeeperStrykerExec: buildClusterStrykerExec(() => [
+      { id: 'm-cond', mutatorName: 'ConditionalExpression', replacement: 'true', status: 'Killed', colStart: 36, colEnd: 41 },
+      { id: 'm-arith', mutatorName: 'ArithmeticOperator', replacement: 'x - 1', status: 'Survived', colStart: 44, colEnd: 49 },
+    ]),
+    runWorker: runWorkerPass,
+    runTests: async () => ({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false }),
+    runQualityCheck: async ({ diffHash }) => ({ passed: true, newIssues: 0, diffHash }),
+  });
+
+  expect(failRes.verified).toEqual([]);
+  expect(failRes.deferred).toHaveLength(1);
+  expect(failRes.deferred[0]?.reason).toContain('PARTIAL_KILL');
+  const savedFail = await storeFail.load();
+  expect(savedFail?.shards['src/multi.ts']?.state).toBe('DEFERRED_TO_HUMAN');
+  expect(savedFail?.shards['src/multi.ts']?.attempts).toBe(2);
+});

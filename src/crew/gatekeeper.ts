@@ -19,7 +19,7 @@ import {
 } from '../stryker/types.js';
 
 const MAX_FEEDBACK_CHARS = 2000;
-const SUPPRESSION_COMMENT_PATTERN = /\b(?:NOSONAR|eslint-disable|biome-ignore)\b|@ts-ignore|@ts-expect-error/i;
+const SUPPRESSION_COMMENT_PATTERN = /\b(?:NOSONAR|eslint-disable|vitest-disable|biome-ignore)\b|@ts-ignore|@ts-expect-error/i;
 const SKIP_OR_ONLY_NAMES = new Set(['xit', 'xtest', 'xdescribe', 'fit', 'fdescribe']);
 const SKIP_OR_ONLY_MODIFIERS = new Set(['skip', 'only', 'todo', 'skipIf']);
 const TEST_CALL_NAMES = new Set(['it', 'test', 'describe']);
@@ -93,6 +93,8 @@ export type GatekeeperResult =
       reason: string;
       feedback: string;
       diffHash?: string;
+      killedMutants?: string[];
+      survivingMutants?: ParsedMutant[];
     };
 
 export async function runGatekeeper(options: GatekeeperOptions): Promise<GatekeeperResult> {
@@ -176,7 +178,13 @@ export async function runGatekeeper(options: GatekeeperOptions): Promise<Gatekee
 
   const mutantCheck = verifyTargetedMutantsKilled(options.cluster.mutants, scopedFile.mutants);
   if (!mutantCheck.ok) {
-    return fail(mutantCheck.code, mutantCheck.reason, initialDiffHash);
+    return fail(
+      mutantCheck.code,
+      mutantCheck.reason,
+      initialDiffHash,
+      mutantCheck.killedIds,
+      mutantCheck.survivingTargets,
+    );
   }
 
   // Gate 3: injected quality check (fail closed when absent, malformed, or failing)
@@ -239,9 +247,12 @@ export async function runGatekeeper(options: GatekeeperOptions): Promise<Gatekee
 function verifyTargetedMutantsKilled(
   targets: readonly ParsedMutant[],
   scopedMutants: readonly StrykerMutant[],
-): { ok: true; killedIds: string[] } | { ok: false; code: GateFailureCode; reason: string } {
+):
+  | { ok: true; killedIds: string[] }
+  | { ok: false; code: GateFailureCode; reason: string; killedIds?: string[]; survivingTargets?: ParsedMutant[] } {
   const killedIds: string[] = [];
   const survivors: string[] = [];
+  const survivingTargets: ParsedMutant[] = [];
 
   for (const target of targets) {
     const matches = scopedMutants.filter((candidate) =>
@@ -272,6 +283,7 @@ function verifyTargetedMutantsKilled(
       survivors.push(
         `${target.mutatorName} L${target.location.start.line}:C${target.location.start.column} (${matched.status}, replacement=${JSON.stringify(target.replacement)})`,
       );
+      survivingTargets.push(target);
     } else {
       killedIds.push(matched.id);
     }
@@ -282,6 +294,8 @@ function verifyTargetedMutantsKilled(
       ok: false,
       code: 'PARTIAL_KILL',
       reason: `Surviving target mutants remain: ${survivors.join('; ')}`,
+      killedIds,
+      survivingTargets,
     };
   }
   return { ok: true, killedIds };
@@ -455,8 +469,9 @@ function validateAdditiveOnlyStatement(
     }
     return null;
   }
-  if (isDirectTestCaseStatement(stmt)) {
-    return null;
+  const testCaseErr = validateNewTestCaseStatement(stmt, testPath);
+  if (testCaseErr !== undefined) {
+    return testCaseErr;
   }
   return `Test patch in ${testPath} introduces disallowed non-test statement or control-flow wrapper`;
 }
@@ -491,10 +506,58 @@ function extractDescribeCall(stmt: ts.Statement): DescribeCallInfo | null {
   };
 }
 
-function isDirectTestCaseStatement(stmt: ts.Statement): boolean {
-  if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) return false;
-  const chain = extractCalleeChain(stmt.expression.expression);
-  return chain !== null && (chain[0] === 'it' || chain[0] === 'test');
+function validateNewTestCaseStatement(stmt: ts.Statement, testPath: string): string | null | undefined {
+  if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) return undefined;
+  const call = stmt.expression;
+  const chain = extractCalleeChain(call.expression);
+  if (chain === null || (chain[0] !== 'it' && chain[0] !== 'test')) return undefined;
+  if (call.arguments.length < 2) {
+    return `Test patch in ${testPath} introduces incomplete ${chain[0]}() call`;
+  }
+
+  const callback = call.arguments[call.arguments.length - 1]!;
+  if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) {
+    return `Test patch in ${testPath} introduces non-function test callback`;
+  }
+
+  if (ts.isBlock(callback.body) && callback.body.statements.length === 0) {
+    return `Test patch in ${testPath} introduces empty test callback`;
+  }
+
+  const bodyCheck = inspectNewTestCallbackBody(callback.body);
+  if (bodyCheck.hasBareExpect) {
+    return `Test patch in ${testPath} introduces incomplete expect() assertion`;
+  }
+  if (!bodyCheck.hasAssertion) {
+    return `Test patch in ${testPath} introduces test without assertions`;
+  }
+
+  return null;
+}
+
+function inspectNewTestCallbackBody(body: ts.ConciseBody): { hasAssertion: boolean; hasBareExpect: boolean } {
+  let hasAssertion = false;
+  let hasBareExpect = false;
+
+  function visit(node: ts.Node): void {
+    if (ts.isExpressionStatement(node) && ts.isCallExpression(node.expression)) {
+      const chain = extractCalleeChain(node.expression.expression);
+      if (chain && chain.length === 1 && chain[0] === 'expect') {
+        hasBareExpect = true;
+      }
+    }
+    if (ts.isCallExpression(node)) {
+      const chain = extractCalleeChain(node.expression);
+      const root = chain?.[0];
+      if (root === 'expect' || root === 'assert' || root === 'expectTypeOf') {
+        hasAssertion = true;
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(body);
+  return { hasAssertion, hasBareExpect };
 }
 
 function extractCalleeChain(expr: ts.Expression): string[] | null {
@@ -566,13 +629,21 @@ async function runGitStdout(cwd: string, args: readonly string[]): Promise<strin
   return stdout;
 }
 
-function fail(code: GateFailureCode, reason: string, diffHash?: string): GatekeeperResult {
+function fail(
+  code: GateFailureCode,
+  reason: string,
+  diffHash?: string,
+  killedMutants?: string[],
+  survivingMutants?: ParsedMutant[],
+): GatekeeperResult {
   return {
     passed: false,
     code,
     reason,
     feedback: reason.slice(0, MAX_FEEDBACK_CHARS),
     ...(diffHash === undefined ? {} : { diffHash }),
+    ...(killedMutants === undefined ? {} : { killedMutants }),
+    ...(survivingMutants === undefined ? {} : { survivingMutants }),
   };
 }
 

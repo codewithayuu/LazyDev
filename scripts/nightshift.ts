@@ -18,6 +18,7 @@ const SAFE_RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 const VALUE_FLAGS = new Set([
   '--repo',
+  '--repos',
   '--mutate',
   '--max-shards',
   '--budget-usd',
@@ -36,7 +37,9 @@ const VALUE_FLAGS = new Set([
 export interface NightshiftLauncherArgs {
   help: boolean;
   dryRun: boolean;
+  finalRescan?: boolean;
   repoPath?: string;
+  repoPaths?: string[];
   mutate?: string;
   maxShards?: number;
   budgetUsdMicros?: number;
@@ -127,6 +130,14 @@ export function parseNightshiftLauncherArgs(
       result.dryRun = true;
       continue;
     }
+    if (arg === '--no-final-rescan') {
+      result.finalRescan = false;
+      continue;
+    }
+    if (arg === '--final-rescan') {
+      result.finalRescan = true;
+      continue;
+    }
     if (arg === undefined || !VALUE_FLAGS.has(arg)) {
       if (arg?.startsWith('-')) throw new Error(`Unknown flag: ${arg}`);
       throw new Error(`Unexpected positional argument: ${arg ?? ''}`);
@@ -145,6 +156,15 @@ export function parseNightshiftLauncherArgs(
       case '--repo':
         result.repoPath = value;
         break;
+      case '--repos': {
+        const paths = value.split(',').map(p => p.trim());
+        if (paths.length === 0 || paths.some(p => p.length === 0)) {
+          throw new Error('--repos requires a comma-separated list of non-empty repository paths');
+        }
+        result.repoPaths = paths;
+        result.repoPath = paths[0];
+        break;
+      }
       case '--mutate':
         result.mutate = value;
         break;
@@ -193,6 +213,9 @@ export function parseNightshiftLauncherArgs(
     }
   }
 
+  if (seen.has('--repo') && seen.has('--repos')) {
+    throw new Error('--repo and --repos cannot be combined');
+  }
   if (result.runId !== undefined && result.resume !== undefined) {
     throw new Error('--run-id cannot be combined with --resume');
   }
@@ -218,7 +241,9 @@ export function formatNightshiftHelp(): string {
     '',
     'Options:',
     '  --help, -h                Show this help',
-    '  --repo <path>             Target repository path (required)',
+    '  --repo <path>             Target repository path (required unless --repos is used)',
+    '  --repos <p1,p2>           Comma-separated target repository paths to process sequentially',
+    '  --no-final-rescan         Skip automatic final Stryker rescan after --shift',
     '  --quality <mode>          Quality gate adapter: sonar-eu or external (required, or NIGHTSHIFT_QUALITY)',
     '  --mutate <file>           Target one repo-relative file',
     '  --max-shards <n>          Process at most n discovered shards',
@@ -339,6 +364,8 @@ async function ensureDirExists(dirPath: string, label: string): Promise<void> {
 function buildCliForwardArgs(config: {
   mode: 'preflight' | 'shift';
   repoPath: string;
+  repoPaths?: string[];
+  finalRescan?: boolean;
   mutate?: string;
   maxShards?: number;
   budgetUsdMicros?: number;
@@ -351,11 +378,13 @@ function buildCliForwardArgs(config: {
 }): string[] {
   const cliArgs = [
     config.mode === 'preflight' ? '--preflight' : '--shift',
-    '--repo',
-    config.repoPath,
+    ...(config.repoPaths && config.repoPaths.length > 1
+      ? ['--repos', config.repoPaths.join(',')]
+      : ['--repo', config.repoPath]),
     '--quality',
     config.qualityMode,
   ];
+  if (config.finalRescan === false) cliArgs.push('--no-final-rescan');
   if (config.mutate !== undefined) cliArgs.push('--mutate', config.mutate);
   if (config.maxShards !== undefined) cliArgs.push('--max-shards', String(config.maxShards));
   if (config.budgetUsdMicros !== undefined) cliArgs.push('--budget-usd', formatMicrosAsUsd(config.budgetUsdMicros));
@@ -396,6 +425,7 @@ export async function runNightshiftLauncher(
     let runId: string;
     let runDir: string;
     let effectiveRepoPath: string;
+    let effectiveRepoPaths: string[] | undefined;
     let effectiveQualityMode: QualityMode;
     let effectiveMutate: string | undefined;
     let effectiveMaxShards: number | undefined;
@@ -458,10 +488,18 @@ export async function runNightshiftLauncher(
       effectiveQualityCommand = existingMetadata.qualityCommand;
     } else {
       if (!args.repoPath) {
-        throw new Error('Missing required --repo <path>');
+        throw new Error('Missing required --repo <path> or --repos <p1,p2>');
       }
-      effectiveRepoPath = resolve(args.repoPath);
-      await ensureDirExists(effectiveRepoPath, 'Target repository');
+      if (args.repoPaths && args.repoPaths.length > 1) {
+        effectiveRepoPaths = args.repoPaths.map(p => resolve(p));
+        for (const p of effectiveRepoPaths) {
+          await ensureDirExists(p, 'Target repository');
+        }
+        effectiveRepoPath = effectiveRepoPaths[0]!;
+      } else {
+        effectiveRepoPath = resolve(args.repoPath);
+        await ensureDirExists(effectiveRepoPath, 'Target repository');
+      }
 
       if (!args.qualityMode) {
         throw new Error('Missing required --quality <sonar-eu|external> (or NIGHTSHIFT_QUALITY)');
@@ -497,6 +535,8 @@ export async function runNightshiftLauncher(
     const forwardArgs = buildCliForwardArgs({
       mode: args.dryRun ? 'preflight' : 'shift',
       repoPath: effectiveRepoPath,
+      ...(effectiveRepoPaths ? { repoPaths: effectiveRepoPaths } : {}),
+      ...(args.finalRescan !== undefined ? { finalRescan: args.finalRescan } : {}),
       mutate: effectiveMutate,
       maxShards: effectiveMaxShards,
       budgetUsdMicros: effectiveBudgetUsdMicros,

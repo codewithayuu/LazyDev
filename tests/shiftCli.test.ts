@@ -570,3 +570,85 @@ it('wires report generation into --shift (success, deferred, restart) and suppor
   expect(writeErrIo.stdout()).toContain('Shift complete');
   expect(writeErrIo.stderr()).toContain('Morning report write failed:');
 });
+
+it('runs --repos <path1,path2> sequentially with isolated per-repo checkpoints/reports and supports --no-final-rescan', async () => {
+  const repoB = join(tempRoot, 'repo-b');
+  await mkdir(join(repoB, 'src'), { recursive: true });
+  await mkdir(join(repoB, 'tests'), { recursive: true });
+  await git(repoB, ['init', '-b', 'main']);
+  await git(repoB, ['config', 'user.name', 'Test User']);
+  await git(repoB, ['config', 'user.email', 'test@example.com']);
+  await writeFile(join(repoB, '.gitignore'), 'node_modules/\nreports/\n', 'utf8');
+  await writeFile(join(repoB, 'src', 'alpha.ts'), sourceCode, 'utf8');
+  await writeFile(join(repoB, 'tests', 'alpha.test.ts'), baseTest, 'utf8');
+  await git(repoB, ['add', '.']);
+  await git(repoB, ['commit', '-m', 'init b']);
+  await mkdir(join(repoB, 'node_modules', '.bin'), { recursive: true });
+  await writeExec(join(repoB, 'node_modules', '.bin'), 'stryker', 'process.exit(0);');
+  await writeExec(join(repoB, 'node_modules', '.bin'), 'vitest', 'process.exit(0);');
+
+  const runWorker: typeof runTirionWorker = async (opts) => {
+    const testPath = join(opts.worktree.worktreePath, opts.context.testPath);
+    const prev = await readFile(testPath, 'utf8');
+    await writeFile(testPath, prev + 'it("kills", () => { expect(2).toBe(2); });\n', 'utf8');
+    return {
+      attempt: opts.attempt,
+      sessionId: 'sim_sess_multi',
+      outcomeStatus: 'completed',
+      finalText: 'ok',
+      observedIdentity: {},
+      usage: { status: 'measured', inputTokens: 10, outputTokens: 5, reasoningOutputTokens: 0, estimatedUsdMicros: 10 },
+      verified: false,
+      worktreePath: opts.worktree.worktreePath,
+      args: [],
+    };
+  };
+
+  // Reject combining --repo and --repos
+  const badIo = makeMemoryIO();
+  const badCode = await runCli(['--preflight', '--repo', repoDir, '--repos', `${repoDir},${repoB}`], badIo.io);
+  expect(badCode).toBe(2);
+  expect(badIo.stderr()).toContain('--repo and --repos cannot be combined');
+
+  // Sequential --repos shift with --no-final-rescan
+  const multiIo = makeMemoryIO();
+  const baseStore = new CheckpointStore(join(tempRoot, 'multi-omega', 'nightshift-state.json'));
+  const baseLogger = new Logger({ path: join(tempRoot, 'multi-runs', 'night-shift.log') });
+  let strykerCalls = 0;
+
+  const multiCode = await runCli(
+    [
+      '--shift',
+      '--repos',
+      `${repoDir},${repoB}`,
+      '--no-final-rescan',
+      '--quality',
+      'external',
+      '--target-project',
+      'radashi-sim',
+      '--quality-cmd',
+      fakeQuality,
+    ],
+    multiIo.io,
+    {
+      env: { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` },
+      store: baseStore,
+      logger: baseLogger,
+      pnpmBin: fakePnpm,
+      tirionBin: fakeTirion,
+      strykerExec: async (cmd, args, opts) => {
+        strykerCalls += 1;
+        return makeStrykerExec('Survived')(cmd, args, opts);
+      },
+      gatekeeperStrykerExec: makeStrykerExec('Killed'),
+      runWorker,
+      runTests: async () => ({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false }),
+    },
+  );
+
+  expect(multiCode).toBe(0);
+  expect(multiIo.stdout()).toContain(`[1/2] Repository: ${repoDir}`);
+  expect(multiIo.stdout()).toContain(`[2/2] Repository: ${repoB}`);
+  // 1 baseline scan per repo = 2 strykerCalls (--no-final-rescan skipped final rescans)
+  expect(strykerCalls).toBe(2);
+});

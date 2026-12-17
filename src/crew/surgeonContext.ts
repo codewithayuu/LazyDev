@@ -156,8 +156,9 @@ function formatSurgeonPrompt(input: {
     '',
     'Rules:',
     `- Edit ONLY ${input.testPath}. Do NOT modify ${input.sourcePath}, config files, or any other file.`,
+    '- Only append a new test(...) block at the end of the existing describe(...) block without modifying, removing, or moving existing tests or setup statements.',
     '- Add minimal, idiomatic Vitest test cases targeting the exact mutants above.',
-    '- Do NOT weaken existing assertions or add disable comments.',
+    '- Do NOT weaken existing assertions, use .skip/.only, or add suppression comments (eslint-disable, @ts-expect-error, @ts-ignore, vitest-disable, NOSONAR).',
   ];
 
   const prompt = sections.join('\n');

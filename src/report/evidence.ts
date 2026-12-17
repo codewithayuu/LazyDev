@@ -329,6 +329,33 @@ function determineOverallQualityGate(
   return 'PASSED';
 }
 
+export function hasSimulationMarkers(
+  checkpoint: NightshiftCheckpoint | null | undefined,
+  rawLogText = '',
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const logEntries = parseStructuredLogText(rawLogText, env);
+  if (logEntries.some(e => SIMULATION_MARKER_RE.test(e.message))) return true;
+  if (!checkpoint) return false;
+  const shards = Object.values(checkpoint.shards);
+  for (const shard of shards) {
+    for (const attempt of collectShardAttempts(shard)) {
+      if (attempt.sessionId && SIMULATION_MARKER_RE.test(attempt.sessionId)) return true;
+      if (attempt.usage?.status === 'unknown' && SIMULATION_MARKER_RE.test(attempt.usage.reason)) return true;
+    }
+    const surgeonState = (shard.surgeonState ?? {}) as PersistedSurgeonState;
+    if (surgeonState.clusters) {
+      for (const c of Object.values(surgeonState.clusters)) {
+        const ev = c.verifiedEvidence;
+        if (ev && (SIMULATION_MARKER_RE.test(ev.qualityGateSummary) || SIMULATION_MARKER_RE.test(ev.vitestSummary))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function hasSimulationEvidence(
   options: BuildMorningReportOptions,
   logEntries: readonly LogEntry[],
@@ -356,7 +383,8 @@ function determineExecutionBoundary(
   verifiedCommits: readonly VerifiedCommitRow[],
 ): { boundary: ExecutionBoundary; detail: string } {
   const simulated = hasSimulationEvidence(options, logEntries, shards, verifiedCommits);
-  const liveProven = options.liveProvenance === true && options.simulationMode !== true;
+  const liveProven = (options.liveProvenance === true || options.checkpoint?.liveProvenance === true) &&
+    options.simulationMode !== true;
 
   if (simulated && liveProven) {
     return {

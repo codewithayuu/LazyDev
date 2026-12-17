@@ -25,7 +25,7 @@ import { evaluateBudget } from '../state/budget.js';
 import { CheckpointStore, type ShardCheckpoint } from '../state/checkpoint.js';
 import { Logger } from '../state/logger.js';
 import { runStryker } from '../stryker/runner.js';
-import type { StrykerExec } from '../stryker/types.js';
+import type { MutantCluster, StrykerExec } from '../stryker/types.js';
 import {
   runGatekeeper,
   type GateTestRunner,
@@ -739,11 +739,41 @@ async function verifyAndMaybeRetryCluster(input: {
       return { ok: false, budgetStopped: true, reason: budgetCheck.reason };
     }
 
-    const safeFeedback = redactSecrets(gateResult.feedback, input.options.workerEnv ?? process.env);
+    let focusedCluster: MutantCluster | undefined;
+    let rawFeedback = gateResult.feedback;
+    if (
+      gateResult.code === 'PARTIAL_KILL' &&
+      (gateResult.killedMutants?.length ?? 0) >= 1 &&
+      gateResult.survivingMutants?.length === 1
+    ) {
+      const survivor = gateResult.survivingMutants[0]!;
+      focusedCluster = {
+        filePath: active.cluster.filePath,
+        startLine: survivor.location.start.line,
+        endLine: survivor.location.end.line,
+        mutants: [survivor],
+      };
+      rawFeedback = [
+        `Focused single-mutant follow-up: ${gateResult.killedMutants!.length} target mutant(s) killed, 1 survivor remains.`,
+        `Target ONLY surviving mutant ${survivor.id} (${survivor.mutatorName} at L${survivor.location.start.line}:C${survivor.location.start.column}, replacement=${JSON.stringify(survivor.replacement)}) while preserving existing passing tests.`,
+        gateResult.feedback,
+      ].join('\n');
+      input.logger.info(
+        `Partial kill (${gateResult.killedMutants!.length} killed, 1 survivor ${survivor.id}); running focused single-mutant follow-up.`,
+        {
+          shard: active.shardId,
+          component: 'Gatekeeper',
+          event: 'partial-kill-followup',
+        },
+      );
+    }
+
+    const safeFeedback = redactSecrets(rawFeedback, input.options.workerEnv ?? process.env);
     active = await runSurgeon({
       repoPath: input.repoPath,
       shard: retryShard,
       clusterKey: active.clusterKey,
+      ...(focusedCluster === undefined ? {} : { focusedCluster }),
       retryFeedback: safeFeedback,
       priorSessionId: active.workerResult.sessionId,
       store: input.store,

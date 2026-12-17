@@ -1,11 +1,13 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { GateTestRunner, QualityChecker } from './crew/gatekeeper.js';
 import { runNightshiftCrew } from './crew/nightshiftCrew.js';
 import { runPreflight, type QualityMode } from './crew/preflight.js';
 import { reconcileRecoveryOnStartup } from './git/recovery.js';
-import { buildMorningReportData } from './report/evidence.js';
+import { buildMorningReportData, hasSimulationMarkers } from './report/evidence.js';
+import { runFinalRescanForShift } from './report/finalRescan.js';
 import { writeMorningReportFiles } from './report/morningReport.js';
 import { runScan } from './scan.js';
 import { parseBudgetUsdMicros } from './state/budget.js';
@@ -21,7 +23,9 @@ export interface CliArgs {
   help: boolean;
   mode: CliMode;
   repoPath: string;
+  repoPaths?: string[];
   explicitRepoPath?: string;
+  finalRescan: boolean;
   mutate?: string;
   maxShards?: number;
   budgetUsdMicros?: number;
@@ -58,6 +62,7 @@ export interface CliDeps {
 
 const VALUE_FLAGS = new Set([
   '--repo',
+  '--repos',
   '--mutate',
   '--max-shards',
   '--budget-usd',
@@ -70,8 +75,16 @@ const VALUE_FLAGS = new Set([
   '--quality-cmd',
 ]);
 
+function parseRepoList(raw: string): string[] {
+  const parts = raw.split(',').map(p => p.trim());
+  if (parts.length === 0 || parts.some(p => p.length === 0)) {
+    throw new Error('--repos requires a comma-separated list of non-empty repository paths');
+  }
+  return parts;
+}
+
 export function parseCliArgs(argv: readonly string[]): CliArgs {
-  const result: CliArgs = { help: false, mode: 'scan', repoPath: process.cwd() };
+  const result: CliArgs = { help: false, mode: 'scan', repoPath: process.cwd(), finalRescan: true };
   const seen = new Set<string>();
   let sawShift = false;
   let sawPreflight = false;
@@ -101,6 +114,14 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       result.mode = 'report';
       continue;
     }
+    if (argument === '--final-rescan') {
+      result.finalRescan = true;
+      continue;
+    }
+    if (argument === '--no-final-rescan') {
+      result.finalRescan = false;
+      continue;
+    }
     if (argument === undefined || !VALUE_FLAGS.has(argument)) {
       if (argument?.startsWith('-')) throw new Error(`Unknown flag: ${argument}`);
       throw new Error(`Unexpected positional argument: ${argument ?? ''}`);
@@ -120,6 +141,13 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
         result.repoPath = value;
         result.explicitRepoPath = value;
         break;
+      case '--repos': {
+        const paths = parseRepoList(value);
+        result.repoPaths = paths;
+        result.repoPath = paths[0]!;
+        result.explicitRepoPath = paths[0]!;
+        break;
+      }
       case '--mutate':
         result.mutate = value;
         break;
@@ -158,6 +186,9 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     }
   }
 
+  if (seen.has('--repo') && seen.has('--repos')) {
+    throw new Error('--repo and --repos cannot be combined');
+  }
   if (sawShift && sawPreflight) {
     throw new Error('--shift and --preflight cannot be combined');
   }
@@ -183,6 +214,8 @@ export function formatHelp(): string {
     'Options:',
     '  --help, -h                Show this help',
     '  --repo <path>             Target repository (default: current directory)',
+    '  --repos <p1,p2>           Comma-separated target repositories to process sequentially',
+    '  --no-final-rescan         Skip automatic final Stryker rescan on promoted shards after --shift',
     '  --mutate <file>           Target one repo-relative file instead of discovering src files',
     '  --max-shards <n>          Process at most n discovered shards (positive integer)',
     '  --budget-usd <usd>        Post-call estimate cutoff in USD enforced before each generation/retry (not a provider hard cap)',
@@ -216,6 +249,51 @@ export async function runCli(
     resolvedIo.stdout.write(formatHelp());
     return 0;
   }
+
+  if (args.repoPaths && args.repoPaths.length > 1) {
+    let worstCode = 0;
+    const baseStoreDir = dirname(deps.store?.path ?? new CheckpointStore().path);
+    const baseLogDir = dirname(deps.logger?.path ?? new Logger().path);
+    for (let i = 0; i < args.repoPaths.length; i += 1) {
+      const targetRepo = args.repoPaths[i]!;
+      const slug = buildMultiRepoSlug(i, targetRepo);
+      const repoStore = new CheckpointStore(join(baseStoreDir, 'repos', slug, 'nightshift-state.json'));
+      const repoLogger = new Logger({ path: join(baseLogDir, 'repos', slug, 'night-shift.log') });
+      const repoReportDir = join(baseLogDir, 'repos', slug);
+      resolvedIo.stdout.write(`\n=== [${i + 1}/${args.repoPaths.length}] Repository: ${targetRepo} ===\n`);
+      const code = await runSingleRepoCli(
+        { ...args, repoPath: targetRepo, explicitRepoPath: targetRepo },
+        resolvedIo,
+        sourceEnv,
+        {
+          ...deps,
+          store: repoStore,
+          logger: repoLogger,
+          reportMarkdownPath: join(repoReportDir, 'morning-report.md'),
+          reportHtmlPath: join(repoReportDir, 'morning-report.html'),
+        },
+      );
+      if (code !== 0) worstCode = code;
+    }
+    return worstCode;
+  }
+
+  return runSingleRepoCli(args, resolvedIo, sourceEnv, deps);
+}
+
+function buildMultiRepoSlug(index: number, repoPath: string): string {
+  const resolved = resolve(repoPath);
+  const name = basename(resolved).replace(/[^A-Za-z0-9._-]+/g, '_') || 'repo';
+  const hash = createHash('sha256').update(resolved).digest('hex').slice(0, 8);
+  return `${String(index + 1).padStart(2, '0')}-${name}-${hash}`;
+}
+
+async function runSingleRepoCli(
+  args: CliArgs,
+  resolvedIo: CliIO,
+  sourceEnv: NodeJS.ProcessEnv,
+  deps: CliDeps,
+): Promise<number> {
 
   if (args.mode === 'report') {
     try {
@@ -327,6 +405,36 @@ export async function runCli(
         let generated: { markdownPath: string; htmlPath: string } | undefined;
         let genError: unknown;
         try {
+          const verifiedTotal = recovery.verifiedShards.length + crew.verified.length;
+          if (args.finalRescan && verifiedTotal > 0) {
+            try {
+              await runFinalRescanForShift({
+                store,
+                repoPath: preflight.repoPath,
+                ...(deps.strykerExec ? { strykerExec: deps.strykerExec } : {}),
+              });
+            } catch (rescanError) {
+              logger.warn(`Final rescan skipped: ${redactSecrets(errorMessage(rescanError), sourceEnv)}`, {
+                component: 'Report',
+                event: 'final-rescan-skipped',
+              });
+            }
+          }
+          const isSimulatedDeps = Boolean(
+            deps.strykerExec ||
+            deps.gatekeeperStrykerExec ||
+            deps.runWorker ||
+            deps.tirionRunner ||
+            deps.runTests ||
+            deps.runQualityCheck,
+          );
+          if (!isSimulatedDeps) {
+            const currentCp = await store.load();
+            const rawLog = await readLogTextSafe(logger.path);
+            if (currentCp && !hasSimulationMarkers(currentCp, rawLog, sourceEnv)) {
+              await store.recordLiveProvenance(true);
+            }
+          }
           generated = await generateValidatedReport({
             store,
             logger,
