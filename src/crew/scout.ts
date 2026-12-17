@@ -2,7 +2,35 @@ import { discoverSourceShards, validateMutateFile, validateRepoPath } from '../s
 import { CheckpointStore, isTerminal } from '../state/checkpoint.js';
 import { Logger } from '../state/logger.js';
 import { runStryker } from '../stryker/runner.js';
-import type { StrykerExec } from '../stryker/types.js';
+import type { StatusCounts, StrykerExec } from '../stryker/types.js';
+
+const EMPTY_STATUS_COUNTS: StatusCounts = {
+  total: 0,
+  actionable: 0,
+  killed: 0,
+  survived: 0,
+  noCoverage: 0,
+  timeout: 0,
+  compileError: 0,
+  ignored: 0,
+  runtimeError: 0,
+  pending: 0,
+  byStatus: {
+    Killed: 0,
+    Survived: 0,
+    NoCoverage: 0,
+    Timeout: 0,
+    CompileError: 0,
+    Ignored: 0,
+    RuntimeError: 0,
+    Pending: 0,
+  },
+};
+
+function isNoTestsExecutedError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes('No tests were executed');
+}
 
 export interface ScoutPhaseOptions {
   repoPath: string;
@@ -82,12 +110,30 @@ export async function runScoutPhase(options: ScoutPhaseOptions): Promise<ScoutPh
       continue;
     }
 
-    const result = await strykerFn({
-      repoPath,
-      mutate: id,
-      exec: options.strykerExec,
-      reportPath: options.reportPath,
-    });
+    let result: Awaited<ReturnType<typeof strykerFn>>;
+    try {
+      result = await strykerFn({
+        repoPath,
+        mutate: id,
+        exec: options.strykerExec,
+        reportPath: options.reportPath,
+      });
+    } catch (error) {
+      if (!isNoTestsExecutedError(error)) {
+        throw error;
+      }
+      await store.transition(id, 'SCANNED', {
+        clusters: [],
+        statusCounts: EMPTY_STATUS_COUNTS,
+      });
+      scanned.push(id);
+      logger.info('Stryker executed zero tests for shard (type-only or uncovered file); marking SCANNED with 0 mutants.', {
+        shard: id,
+        component: 'Scout',
+        event: 'scout-no-tests',
+      });
+      continue;
+    }
 
     const baselineFingerprint = result.baselineFingerprint ?? result.report?.baselineFingerprints?.[id];
     await store.transition(id, 'SCANNED', {
