@@ -78,7 +78,7 @@ async function main() {
     // Independent disposable Git copy of sibling Radashi (never touching sibling Radashi)
     await execCmd('git', ['clone', '--quiet', '--no-hardlinks', siblingRadashi, repoDir], tempRoot);
     await copyFile(join(siblingRadashi, 'package.json'), join(repoDir, 'package.json'));
-    await execCmd('git', ['config', 'user.name', 'Nightshift E2E'], repoDir);
+    await execCmd('git', ['config', 'user.name', 'LazyDev E2E'], repoDir);
     await execCmd('git', ['config', 'user.email', 'e2e@nightshift.local'], repoDir);
     await execCmd('git', ['add', 'package.json'], repoDir);
     await execCmd('git', ['commit', '-q', '-m', 'retain local stryker 10.1.1 setup in disposable copy'], repoDir);
@@ -312,7 +312,7 @@ async function main() {
     assert(reportHtml.includes('Measured After: <strong>91.67%</strong>'), 'Expected measured 91.67% after-score in morning-report.html');
     assert(reportMd.includes('## Equivalent Mutants Excluded (Prefilter)'), 'Expected equivalent prefilter section in morning-report.md');
     assert(reportHtml.includes('Equivalent Mutants Excluded (Prefilter)'), 'Expected equivalent prefilter section in morning-report.html');
-    assert(reportMd.includes('Mutants Killed by Nightshift | 1'), 'Expected 1 killed mutant (not counting equivalent) in morning-report.md');
+    assert(reportMd.includes('Mutants Killed by LazyDev | 1'), 'Expected 1 killed mutant (not counting equivalent) in morning-report.md');
     assert(reportMd.includes(promotedCommit.slice(0, 7)), 'Expected promoted commit SHA in morning-report.md');
 
     const gitShowFull = (await execCmd('git', ['show', promotedCommit], repoDir)).stdout;

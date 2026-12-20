@@ -65,7 +65,7 @@ async function main() {
     await mkdir(binDir, { recursive: true });
 
     await git(repoDir, ['init', '-b', 'main']);
-    await git(repoDir, ['config', 'user.name', 'Nightshift Sim']);
+    await git(repoDir, ['config', 'user.name', 'LazyDev Sim']);
     await git(repoDir, ['config', 'user.email', 'sim@nightshift.local']);
     await writeFile(join(repoDir, '.gitignore'), 'node_modules/\nreports/\n', 'utf8');
 

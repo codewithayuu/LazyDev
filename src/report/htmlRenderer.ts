@@ -574,7 +574,7 @@ function renderHeader(data: MorningReportData, env?: NodeJS.ProcessEnv): string 
   <header class="header">
     <div class="header-top">
       <div>
-        <h1 class="title">Stryker Nightshift — Morning Report</h1>
+        <h1 class="title">LazyDev — Morning Report</h1>
         <p class="headline">${escapeHtml(headline, env)}</p>
       </div>
       <div class="header-actions">
@@ -648,7 +648,7 @@ function renderKpis(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
       </p>
     </article>
     <article class="card">
-      <div class="kpi-label">Mutants Killed by Nightshift</div>
+      <div class="kpi-label">Mutants Killed by LazyDev</div>
       <div class="kpi-value">${kpis.mutantsKilledByNightshift}</div>
       <p class="kpi-note">${escapeHtml(baselineText, env)}</p>
     </article>
@@ -1129,7 +1129,7 @@ const DASHBOARD_SCRIPT = `
         return;
       }
       var info = JSON.parse(briefDataEl.textContent || '{}');
-      var text = 'Good morning. Stryker Nightshift report: ' +
+      var text = 'Good morning. LazyDev report: ' +
         (info.verifiedShards || 0) + ' shards verified, ' +
         (info.mutantsKilled || 0) + ' mutants killed, ' +
         (info.deferredCount || 0) + ' shards deferred for review, and ' +
@@ -1180,7 +1180,7 @@ export function renderMorningReportHtml(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
-  <title>Stryker Nightshift — Morning Report</title>
+  <title>LazyDev — Morning Report</title>
   <style>${CSS}</style>
 </head>
 <body>

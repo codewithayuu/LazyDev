@@ -28,7 +28,7 @@ describe('check-scaffold release guard', () => {
       await mkdir(dirname(fullPath), { recursive: true });
       if (relPath === 'package.json') {
         await writeFile(fullPath, JSON.stringify({
-          name: 'stryker-nightshift',
+          name: 'lazydev',
           private: true,
           scripts: {
             start: 'tsx src/cli.ts',
@@ -97,7 +97,7 @@ describe('check-scaffold release guard', () => {
     await writeFile(
       join(tempRoot, 'package.json'),
       JSON.stringify({
-        name: 'stryker-nightshift',
+        name: 'lazydev',
         private: false,
         scripts: { workflow: 'omega workflow run omega.workflow.json' },
       }),
@@ -117,7 +117,7 @@ describe('check-scaffold release guard', () => {
     const pkgRaw = await readFile(join(projectRoot, 'package.json'), 'utf8');
     await writeFile(join(tempRoot, 'package.json'), pkgRaw, 'utf8');
     await writeFile(join(tempRoot, 'LICENSE'), 'MIT License\n', 'utf8');
-    await writeFile(join(tempRoot, 'README.md'), '# Stryker Nightshift\n', 'utf8');
+    await writeFile(join(tempRoot, 'README.md'), '# LazyDev\n', 'utf8');
     await writeFile(join(tempRoot, '.env.example'), '# SONAR_TOKEN=\n', 'utf8');
     await writeFile(join(tempRoot, 'tsconfig.json'), '{}\n', 'utf8');
     await writeFile(join(tempRoot, 'sonar-project.properties'), 'sonar.projectKey=test\n', 'utf8');
@@ -158,7 +158,7 @@ describe('check-scaffold release guard', () => {
     const parsed = JSON.parse(stdout) as
       | Array<{ files: Array<{ path: string }> }>
       | Record<string, { files: Array<{ path: string }> }>;
-    const pkgManifest = Array.isArray(parsed) ? parsed[0] : parsed['stryker-nightshift'] ?? Object.values(parsed)[0];
+    const pkgManifest = Array.isArray(parsed) ? parsed[0] : parsed['lazydev'] ?? Object.values(parsed)[0];
     const packedPaths = new Set((pkgManifest?.files ?? []).map((f) => f.path));
 
     expect(packedPaths.has('package.json')).toBe(true);

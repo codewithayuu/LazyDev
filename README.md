@@ -1,14 +1,14 @@
-# Stryker Nightshift
+# LazyDev
 
-Stryker Nightshift closes **mutation-testing survivor gaps** overnight without touching `main`: it discovers surviving Stryker mutants, filters provably equivalent mutants, generates focused Vitest cases in an isolated Git worktree, verifies kills with scoped Stryker and quality gates, and promotes passing test-only commits to `nightshift/mutants-killed`.
+LazyDev closes **mutation-testing survivor gaps** overnight without touching `main`: it discovers surviving Stryker mutants, filters provably equivalent mutants, generates focused Vitest cases in an isolated Git worktree, verifies kills with scoped Stryker and quality gates, and promotes passing test-only commits to `nightshift/mutants-killed`.
 
-For example, in Radashi's [`src/array/alphabetical.ts`](../radashi/src/array/alphabetical.ts), a unit test suite can pass at 100% line coverage while leaving a `MethodExpression` survivor (`array.slice().sort(...)` mutated to `array.sort(...)`, mutating the caller's array in place) alongside a provably equivalent `StringLiteral` mutant (`direction = 'asc'` -> `""`). Nightshift isolates and kills the real survivor while excluding the equivalent mutant with an explicit AST reason.
+For example, in Radashi's [`src/array/alphabetical.ts`](../radashi/src/array/alphabetical.ts), a unit test suite can pass at 100% line coverage while leaving a `MethodExpression` survivor (`array.slice().sort(...)` mutated to `array.sort(...)`, mutating the caller's array in place) alongside a provably equivalent `StringLiteral` mutant (`direction = 'asc'` -> `""`). LazyDev isolates and kills the real survivor while excluding the equivalent mutant with an explicit AST reason.
 
 ## Three-Command Quickstart (Crash-Recovery Demo)
 
 ```bash
-git clone https://github.com/codewithayuu/stryker-nightshift.git
-cd stryker-nightshift
+git clone https://github.com/codewithayuu/LazyDev.git
+cd LazyDev
 npm ci && npm run test:pull-the-plug
 ```
 
@@ -28,7 +28,7 @@ This runs a disposable 3-shard crash-recovery exercise: it kills the shift with 
 
 ```mermaid
 flowchart TD
-    CLI["CLI (--shift / npm run nightshift)"] --> Locks["Execution Locks (flock) & Startup Reconciler (src/git/recovery.ts)"]
+    CLI["CLI (lazydev start / --shift)"] --> Locks["Execution Locks (flock) & Startup Reconciler (src/git/recovery.ts)"]
     Locks --> Scout["1. Scout (Stryker Scan & Mutant Fingerprint)"]
     Scout --> Triage["2. Triage (AST Equivalent-Mutant Filter & Cluster Rank)"]
     Triage --> Surgeon["3. Surgeon (Headless Tirion in Isolated Git Worktree)"]
@@ -68,9 +68,9 @@ NIGHTSHIFT_RADASHI_E2E_REPORT_DIR=/tmp/nightshift-radashi-proof node scripts/tes
 - **Observed measurement:** Baseline `10/12` killed (`83.33%` measured) -> `11/12` killed (`91.67%` measured after opt-in full-scope rescan ingestion bound to promoted commit `tests/array/alphabetical.test.ts`), with `1` equivalent mutant (`StringLiteral` `'asc'` -> `""`) explicitly excluded and `main` left clean.
 - **Limitations:** Uses a deterministic test-only worker fixture and fake quality checker (labeled `Simulated Run`); final full-scope rescan ingestion is opt-in and does not run automatically during default `--shift`.
 
-## Running Real Shifts (`npm run nightshift`)
+## Running Real Shifts (`lazydev start` / legacy `npm run nightshift`)
 
-`npm run nightshift` is an opt-in foreground wrapper around `src/cli.ts --shift`. Each fresh launch creates an isolated run directory under `.omega/nightshift-runs/<runId>/` (keeping the orchestrator and target working trees clean) and writes sanitized `run-metadata.json`.
+`npm run lazydev -- start` (or `lazydev start`) is the primary risk-prioritized shift runner. The legacy `npm run nightshift` foreground wrapper around `src/cli.ts --shift` also remains supported. Each fresh launch creates an isolated run directory under `.omega/nightshift-runs/<runId>/` (keeping the orchestrator and target working trees clean) and writes sanitized `run-metadata.json`.
 
 ### 1. Environment Loading
 
@@ -88,7 +88,7 @@ If Tirion already has local auth/config, provider API keys in `.env` are optiona
 Validate target repo, `pnpm`, `tirion`, quality configuration, and budget without creating run directories, scanning, or making paid model calls:
 
 ```bash
-npm run nightshift -- --dry-run \
+npm run lazydev -- start --dry-run \
   --repo /path/to/target-repo \
   --quality sonar-eu \
   --target-project my-target-key \
@@ -101,7 +101,7 @@ npm run nightshift -- --dry-run \
 Or using an external quality executable (`--target-project` is required and must differ from `stryker-nightshift`):
 
 ```bash
-npm run nightshift -- --dry-run \
+npm run lazydev -- start --dry-run \
   --repo /path/to/target-repo \
   --quality external \
   --target-project my-target-key \
@@ -111,10 +111,10 @@ npm run nightshift -- --dry-run \
 
 ### 3. Unattended Launch & Explicit Resume
 
-Remove `--dry-run` to run `--shift` in the foreground:
+Remove `--dry-run` to run the shift in the foreground:
 
 ```bash
-npm run nightshift -- \
+npm run lazydev -- start \
   --repo /path/to/target-repo \
   --quality sonar-eu \
   --target-project my-target-key \
@@ -129,7 +129,7 @@ npm run nightshift -- \
 To resume an interrupted run without resetting checkpoints or cumulative budget:
 
 ```bash
-npm run nightshift -- --resume nightly-2026-12-17
+npm run lazydev -- start --resume nightly-2026-12-17 --repo /path/to/target-repo --quality sonar-eu
 ```
 
 `--resume` inherits and enforces matching `--repo`, `--quality`, `--max-shards`, and `--budget-usd` from `run-metadata.json`, rejecting configuration mismatches before any paid work.
@@ -138,7 +138,7 @@ npm run nightshift -- --resume nightly-2026-12-17
 
 ### 4. Clean Branch Review
 
-Nightshift never pushes or modifies `main`. Review promoted test-only commits in the target repository before merging:
+LazyDev never pushes or modifies `main`. Review promoted test-only commits in the target repository before merging:
 
 ```bash
 git -C /path/to/target-repo log --stat main..nightshift/mutants-killed
@@ -160,7 +160,7 @@ RUN_ID="nightly-2026-12-17"
 ## Orchestrator vs. Target Sonar
 
 - **Target repo quality gate:** Configured per shift via `--quality sonar-eu` (`--target-project`, `--sonar-org`, `--sonar-branch`, `--sonar-ref`) or `--quality external` (`--target-project`, `--quality-cmd`).
-- **Orchestrator repo (`stryker-nightshift`) own Sonar:** Read-only offline readiness check via `npm run sonar:check`, and opt-in analysis via `npm run sonar:analyze` (requires `SONAR_TOKEN` and `NIGHTSHIFT_ALLOW_SONAR_UPLOAD=1`; never used as the target gate).
+- **Orchestrator repo (`LazyDev`, SonarCloud key `codewithayuu_stryker-nightshift`) own Sonar:** Read-only offline readiness check via `npm run sonar:check`, and opt-in analysis via `npm run sonar:analyze` (requires `SONAR_TOKEN` and `NIGHTSHIFT_ALLOW_SONAR_UPLOAD=1`; never used as the target gate).
 
 ## LazyDev Runner, M6 Delivery & MCP Usage
 
@@ -201,7 +201,7 @@ npm run lazydev -- start \
 ```
 
 - **Safety & Verification:** Never writes to `main`/`master`, never auto-merges, and never updates or labels an existing non-draft (`draft: false`) or wrong-base PR as a draft. Requires matching owner, `base`, `draft: true`, and verified `head.sha` in Octokit responses.
-- **Remote Publish Opt-In:** Without `--publish-feature-branch`, the configured remote (`origin`) must already point to the exact verified local `headSha`. With `--publish-feature-branch`, Nightshift verifies the remote URL matches `<owner>/<repo>` and performs a non-force fast-forward push of the exact verified SHA only.
+- **Remote Publish Opt-In:** Without `--publish-feature-branch`, the configured remote (`origin`) must already point to the exact verified local `headSha`. With `--publish-feature-branch`, LazyDev verifies the remote URL matches `<owner>/<repo>` and performs a non-force fast-forward push of the exact verified SHA only.
 - **Idempotence & Evidence Links:** `runs/<runId>/draft-pr.json` records `bodySha256` and `headSha`. Re-runs skip duplicate API calls when unchanged and update the existing Draft PR if evidence or `headSha` changed. PR bodies include Markdown links to `runs/<runId>/` artifacts (prefixed by `--evidence-base-url` / `NIGHTSHIFT_EVIDENCE_BASE_URL` when set).
 
 ### MCP Server (`npm run mcp`)

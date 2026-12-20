@@ -639,8 +639,8 @@ export async function runNightshiftCrew(
   });
 
   const shardSubworkflow = defineWorkflow({
-    id: 'stryker-nightshift-shard-pipeline',
-    name: 'Stryker Nightshift Per-Shard Surgeon and Gatekeeper',
+    id: 'lazydev-shard-pipeline',
+    name: 'LazyDev Per-Shard Surgeon and Gatekeeper',
     steps: [
       inputStep('input'),
       toolStep('Surgeon', perShardSurgeonTool, { inputFrom: 'nodes.input' }),
@@ -676,18 +676,18 @@ export async function runNightshiftCrew(
         ];
 
   const workflowId = enableGatekeeper
-    ? 'stryker-nightshift-full-crew'
+    ? 'lazydev-full-crew'
     : enableSurgeon
-      ? 'stryker-nightshift-scout-triage-surgeon'
-      : 'stryker-nightshift-scout-triage';
+      ? 'lazydev-scout-triage-surgeon'
+      : 'lazydev-scout-triage';
 
   const omegaWorkflow = defineWorkflow({
     id: workflowId,
     name: enableGatekeeper
-      ? 'Stryker Nightshift Full Crew'
+      ? 'LazyDev Full Crew'
       : enableSurgeon
-        ? 'Stryker Nightshift Scout, Triage, and Surgeon'
-        : 'Stryker Nightshift Scout and Triage',
+        ? 'LazyDev Scout, Triage, and Surgeon'
+        : 'LazyDev Scout and Triage',
     steps,
   });
 

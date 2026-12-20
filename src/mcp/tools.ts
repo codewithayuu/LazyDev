@@ -28,7 +28,7 @@ const SAFE_RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 export const MCP_TOOLS = [
   {
     name: 'get_morning_report',
-    description: 'Return the latest Stryker Nightshift morning report (Markdown or checkpoint summary).',
+    description: 'Return the latest LazyDev morning report (Markdown or checkpoint summary).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {

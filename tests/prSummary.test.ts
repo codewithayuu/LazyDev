@@ -161,7 +161,7 @@ describe('prSummary, --open-draft-pr, and --webhook-url', () => {
       content: string;
       text: string;
     };
-    expect(body.content).toContain('Stryker Nightshift');
+    expect(body.content).toContain('LazyDev');
     expect(body.text).toBe(body.content);
 
     const httpFailFetch = vi.fn(async () => new Response('bad', { status: 500 }));

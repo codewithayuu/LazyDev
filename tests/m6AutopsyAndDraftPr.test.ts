@@ -698,7 +698,7 @@ describe('M6 autopsy HTML & Draft PR delivery', () => {
     }
 
     const html = renderAutopsyHtml(emptySummary);
-    expect(html).toContain('Night Shift Autopsy');
+    expect(html).toContain('LazyDev Autopsy');
   });
 
   it('fails closed before cache/push/PR on missing expectedHeadSha, wrong integration branch, mismatched pushurl, and mismatched existing PR SHA', async () => {

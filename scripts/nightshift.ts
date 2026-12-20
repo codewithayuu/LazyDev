@@ -236,7 +236,7 @@ export function formatNightshiftHelp(): string {
   return [
     'Usage: npm run nightshift -- --repo <path> --quality <sonar-eu|external> [options]',
     '',
-    'Opt-in unattended foreground launcher wrapping the production CLI --shift workflow.',
+    'Opt-in legacy foreground launcher wrapping the LazyDev CLI --shift workflow.',
     'Creates an isolated run directory per shift or explicitly resumes a matching run.',
     '',
     'Options:',

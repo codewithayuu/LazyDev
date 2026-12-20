@@ -49,7 +49,7 @@ async function setupDisposableWorkspace(demoRoot: string, quickMode: boolean): P
   await mkdir(binDir, { recursive: true });
 
   await git(repoDir, ['init', '-b', 'main']);
-  await git(repoDir, ['config', 'user.name', 'Nightshift Judge Demo']);
+  await git(repoDir, ['config', 'user.name', 'LazyDev Judge Demo']);
   await git(repoDir, ['config', 'user.email', 'demo@nightshift.local']);
   await writeFile(join(repoDir, '.gitignore'), 'node_modules/\nreports/\n', 'utf8');
 
@@ -182,7 +182,7 @@ async function main(): Promise<void> {
   );
 
   console.log('============================================================');
-  console.log(`Stryker Nightshift Judge Demo (${resuming ? 'CRASH RECOVERY RESUME' : 'FRESH 3-SHARD SHIFT'})`);
+  console.log(`LazyDev Judge Demo (${resuming ? 'CRASH RECOVERY RESUME' : 'FRESH 3-SHARD SHIFT'})`);
   console.log(`Demo Workspace: ${demoRoot}`);
   console.log(`Worker PID:     ${child.pid ?? 'unknown'}`);
   console.log(`To test crash recovery: kill -9 ${child.pid ?? '<PID>'} && npm run demo:judge`);

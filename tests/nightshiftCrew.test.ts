@@ -102,7 +102,7 @@ it('executes Omega Scout -> Triage workflow, enforces HEAD-tracked tests, persis
   const logger1 = new Logger({ path: logPath });
   const run1 = await runNightshiftCrew({ repoPath: repoDir, store: store1, logger: logger1 });
 
-  expect(run1.workflowId).toBe('stryker-nightshift-scout-triage');
+  expect(run1.workflowId).toBe('lazydev-scout-triage');
   expect(run1.workflowStatus).toBe('succeeded');
   expect(run1.executedSteps).toEqual(['Scout', 'Triage']);
   expect(run1.scout.scanned).toEqual([

@@ -240,7 +240,7 @@ it('executes full Omega --shift workflow, promotes verified patch, and skips ter
   );
 
   expect(code1).toBe(0);
-  expect(io1.stdout()).toContain('Shift complete (stryker-nightshift-full-crew): 1 verified, 0 deferred, 0 pending, 0 skipped.');
+  expect(io1.stdout()).toContain('Shift complete (lazydev-full-crew): 1 verified, 0 deferred, 0 pending, 0 skipped.');
   const saved = await new CheckpointStore(statePath).load();
   expect(saved?.shards['src/alpha.ts']?.state).toBe('VERIFIED');
   expect(await git(repoDir, ['rev-parse', INTEGRATION_BRANCH])).toBe(saved?.shards['src/alpha.ts']?.commitSha);

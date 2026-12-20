@@ -196,7 +196,7 @@ export function formatLazydevHelp(): string {
     'Usage: lazydev [start] --repo <path> --quality <sonar-eu|external> [options]',
     '       npm run lazydev -- [start] --repo <path> --quality <sonar-eu|external> [options]',
     '',
-    'LazyDev Milestone 1 risk-prioritized shift runner (preserves all nightshift flags).',
+    'LazyDev risk-prioritized shift runner (preserves all legacy nightshift flags).',
     '',
     'LazyDev Options:',
     '  start                     Optional subcommand (for `lazydev start ...`)',

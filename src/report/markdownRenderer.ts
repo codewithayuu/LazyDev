@@ -125,7 +125,7 @@ function renderKpiSection(data: MorningReportData, env?: NodeJS.ProcessEnv): str
     ['Equivalent Mutants Skipped', String(kpis.shardsEquivalentSkipped)],
     ['Already Covered (No Actionable)', String(kpis.shardsNoActionable)],
     ['Skipped Terminal (Recovery)', String(kpis.shardsSkippedTerminal)],
-    ['Mutants Killed by Nightshift', String(kpis.mutantsKilledByNightshift)],
+    ['Mutants Killed by LazyDev', String(kpis.mutantsKilledByNightshift)],
     ['Baseline Mutants', renderBaselineBreakdown(data)],
     ['Baseline Killed Fraction', formatScoreMetric(kpis.baselineKilledFraction)],
     ['Measured Score (Before)', formatScoreMetric(kpis.mutationScoreBefore)],
@@ -357,7 +357,7 @@ export function renderMorningReportMarkdown(
   const noActionable = renderNoActionableSection(data, env);
 
   const sections = [
-    '# Stryker Nightshift — Morning Report',
+    '# LazyDev — Morning Report',
     '',
     `**${headline}**`,
     '',

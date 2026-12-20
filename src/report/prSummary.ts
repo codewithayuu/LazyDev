@@ -16,7 +16,7 @@ export function buildPrTitle(data: MorningReportData): string {
   if (kpis.mutantsKilledByNightshift > 0) {
     return `chore(tests): kill ${kpis.mutantsKilledByNightshift} surviving mutants across ${kpis.shardsVerified} verified shards`;
   }
-  return `chore(tests): Stryker Nightshift report (${kpis.shardsVerified}/${kpis.shardsTotal} shards verified)`;
+  return `chore(tests): LazyDev report (${kpis.shardsVerified}/${kpis.shardsTotal} shards verified)`;
 }
 
 export function renderPrSummaryMarkdown(
@@ -38,7 +38,7 @@ export function renderPrSummaryMarkdown(
     `- **Target Repository:** \`${redactSecrets(header.repoPath, env)}\``,
     `- **Integration Branch:** \`${redactSecrets(header.integrationBranch, env)}\` -> \`${redactSecrets(baseBranch, env)}\``,
     `- **Verified Shards:** ${kpis.shardsVerified} / ${kpis.shardsTotal}`,
-    `- **Mutants Killed by Nightshift:** ${kpis.mutantsKilledByNightshift}`,
+    `- **Mutants Killed by LazyDev:** ${kpis.mutantsKilledByNightshift}`,
     `- **Measured Score (Before):** ${formatScoreMetric(kpis.mutationScoreBefore)}`,
     `- **Measured Score (After):** ${formatScoreMetric(kpis.mutationScoreAfter)}`,
     `- **Measured After (Touched Files):** ${formatScoreMetric(kpis.touchedFilesMeasuredAfter)}`,
@@ -168,7 +168,7 @@ export function buildWebhookDigestText(data: MorningReportData, env?: NodeJS.Pro
   const headline = redactSecrets(buildMorningHeadline(data), env);
   const { kpis, header } = data;
   return [
-    `**Stryker Nightshift** (${header.overallQualityGate})`,
+    `**LazyDev** (${header.overallQualityGate})`,
     headline,
     `Branch: \`${redactSecrets(header.integrationBranch, env)}\` | Verified: ${kpis.shardsVerified}/${kpis.shardsTotal} | Mutants Killed: ${kpis.mutantsKilledByNightshift} | Deferred: ${kpis.shardsDeferred}`,
   ].join('\n');

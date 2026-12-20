@@ -36,7 +36,7 @@ export async function handleMcpRequest(
         result: {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
-          serverInfo: { name: 'stryker-nightshift-mcp', version: '0.1.0' },
+          serverInfo: { name: 'lazydev-mcp', version: '0.1.0' },
         },
       };
     case 'tools/list':

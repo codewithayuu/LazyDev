@@ -148,7 +148,7 @@ describe('morningReport renderers & atomic writer', () => {
     expect(html1).toBe(html2);
 
     // Headline and readable labels
-    expect(md1).toContain('# Stryker Nightshift — Morning Report');
+    expect(md1).toContain('# LazyDev — Morning Report');
     expect(md1).toContain('No shards require human attention; 1 verified \\(2 mutants killed across 1 commit\\), and 1 already covered.');
     expect(md1).toContain('Execution Boundary (Live Run)');
     expect(md1).toContain('Quality Gate | Passed');

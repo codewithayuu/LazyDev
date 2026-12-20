@@ -365,8 +365,8 @@ export function buildDraftPrTitle(summary: AutopsySummary, env?: NodeJS.ProcessE
   const kills = summary.receipt.devKills;
   const tests = summary.evidence.acceptedTests.length;
   const raw = kills > 0
-    ? `chore(tests): Nightshift kills ${kills} mutants across ${tests} verified shards`
-    : `chore(tests): Nightshift shift report (${summary.runId})`;
+    ? `chore(tests): LazyDev kills ${kills} mutants across ${tests} verified shards`
+    : `chore(tests): LazyDev shift report (${summary.runId})`;
   return redactSecrets(raw, env);
 }
 
@@ -381,7 +381,7 @@ function buildEvidenceLinks(
     `- [Autopsy HTML](${prefix}/night-shift-autopsy.html)`,
     `- [Verification Evidence](${prefix}/verification-evidence.json)`,
     `- [Morning Report (Markdown)](${prefix}/morning-report.md)`,
-    `- [Nightshift Log](${prefix}/night-shift.log)`,
+    `- [LazyDev Log](${prefix}/night-shift.log)`,
   ];
   const sonarUrl = sanitizeSafeUrl(summary.links.sonarUrl);
   if (sonarUrl) {
@@ -403,7 +403,7 @@ export function buildDraftPrMarkdown(
   const r = summary.receipt;
   const holdout = r.blindHoldoutPercent === null ? 'N/A' : `${r.blindHoldoutPercent.toFixed(1)}%`;
   const lines: string[] = [
-    `# Stryker Nightshift Draft PR (\`${escapeMarkdownText(summary.runId, env)}\`)`,
+    `# LazyDev Draft PR (\`${escapeMarkdownText(summary.runId, env)}\`)`,
     '',
     `- **Branch:** \`${escapeMarkdownText(options.headBranch, env)}\` -> \`${escapeMarkdownText(options.baseBranch, env)}\``,
     `- **Duration:** ${escapeMarkdownText(r.durationLabel, env)}`,
