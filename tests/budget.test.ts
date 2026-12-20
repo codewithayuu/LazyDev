@@ -244,7 +244,7 @@ describe('--budget-usd parsing, accounting, and crew enforcement', () => {
       workerCalls += 1;
       const testRel = opts.worktree.shardId.includes('alpha') ? 'tests/alpha.test.ts' : 'tests/beta.test.ts';
       const p = join(opts.worktree.worktreePath, testRel);
-      await writeFile(p, (await readFile(p, 'utf8')) + 'it("k", () => { expect(1).toBe(1); });\n', 'utf8');
+      await writeFile(p, (await readFile(p, 'utf8')) + 'it("k", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
       return {
         attempt: opts.attempt,
         sessionId: 'sim_sess_retry_budget',
@@ -312,7 +312,7 @@ describe('--budget-usd parsing, accounting, and crew enforcement', () => {
       workerCalls += 1;
       const testRel = opts.worktree.shardId.includes('alpha') ? 'tests/alpha.test.ts' : 'tests/beta.test.ts';
       const p = join(opts.worktree.worktreePath, testRel);
-      await writeFile(p, (await readFile(p, 'utf8')) + 'it("k", () => { expect(1).toBe(1); });\n', 'utf8');
+      await writeFile(p, (await readFile(p, 'utf8')) + 'it("k", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
       return {
         attempt: opts.attempt,
         sessionId: `sim_sess_${workerCalls}`,

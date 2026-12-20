@@ -406,7 +406,7 @@ export async function reconcileRecoveryOnStartup(
         continue;
       }
 
-      if (surgeonState.phase === 'generating' || (!surgeonState.phase && liveShard.attempts > 0)) {
+      if (surgeonState.phase === 'generating' || surgeonState.phase === 'PENDING_FIX' || (!surgeonState.phase && liveShard.attempts > 0)) {
         const targetKey =
           surgeonState.clusterKey ??
           requiredKeys.find(key => !clusters[key]?.verified) ??

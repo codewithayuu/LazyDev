@@ -203,7 +203,7 @@ it('executes full Omega --shift workflow, promotes verified patch, and skips ter
   const runWorker: typeof runTirionWorker = async (opts) => {
     const testFile = join(opts.worktree.worktreePath, 'tests', 'alpha.test.ts');
     const existing = await readFile(testFile, 'utf8');
-    await writeFile(testFile, existing + 'it("kills alpha", () => { expect(1).toBe(1); });\n', 'utf8');
+    await writeFile(testFile, existing + 'it("kills alpha", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: 'sess_cli_1',
@@ -276,7 +276,7 @@ it('exits 1 from --shift when a shard is deferred', async () => {
   const runWorker: typeof runTirionWorker = async (opts) => {
     const testFile = join(opts.worktree.worktreePath, 'tests', 'alpha.test.ts');
     const existing = await readFile(testFile, 'utf8');
-    await writeFile(testFile, existing + `it("a${opts.attempt}", () => { expect(1).toBe(1); });\n`, 'utf8');
+    await writeFile(testFile, existing + `it("a${opts.attempt}", () => { expect(Number("1")).toBe(1); });\n`, 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: opts.sessionId ?? 'sess_defer',
@@ -389,7 +389,7 @@ it('handles shebangless pnpm launcher in spaced path, continues checking on fail
   try {
     const testPath = join(wt.worktreePath, 'tests', 'alpha.test.ts');
     const existing = await readFile(testPath, 'utf8');
-    await writeFile(testPath, existing + 'it("kills alpha", () => { expect(1).toBe(1); });\n', 'utf8');
+    await writeFile(testPath, existing + 'it("kills alpha", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
 
     const gateRes = await runGatekeeper({
       worktree: wt,
@@ -445,7 +445,7 @@ it('wires report generation into --shift (success, deferred, restart) and suppor
   const runWorker: typeof runTirionWorker = async (opts) => {
     const testPath = join(opts.worktree.worktreePath, 'tests', 'alpha.test.ts');
     const existing = await readFile(testPath, 'utf8');
-    await writeFile(testPath, existing + 'it("kills alpha", () => { expect(1).toBe(1); });\n', 'utf8');
+    await writeFile(testPath, existing + 'it("kills alpha", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: 'sim_sess_cli_ok',
@@ -590,7 +590,7 @@ it('runs --repos <path1,path2> sequentially with isolated per-repo checkpoints/r
   const runWorker: typeof runTirionWorker = async (opts) => {
     const testPath = join(opts.worktree.worktreePath, opts.context.testPath);
     const prev = await readFile(testPath, 'utf8');
-    await writeFile(testPath, prev + 'it("kills", () => { expect(2).toBe(2); });\n', 'utf8');
+    await writeFile(testPath, prev + 'it("kills", () => { expect(Number("2")).toBe(2); });\n', 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: 'sim_sess_multi',

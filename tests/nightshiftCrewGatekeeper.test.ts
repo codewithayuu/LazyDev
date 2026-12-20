@@ -127,7 +127,7 @@ it('runs full Omega crew serially across two clusters, promotes onto integration
     const existing = await readFile(testFile, 'utf8');
     await writeFile(
       testFile,
-      existing + `it("kills line ${opts.context.startLine}", () => { expect(${opts.context.startLine}).toBe(${opts.context.startLine}); });\n`,
+      existing + `it("kills line ${opts.context.startLine}", () => { expect(Number("${opts.context.startLine}")).toBe(${opts.context.startLine}); });\n`,
       'utf8',
     );
     return {
@@ -208,7 +208,7 @@ it('retries once on Gatekeeper failure, defers after second failure, and preserv
     const existing = await readFile(testFile, 'utf8');
     await writeFile(
       testFile,
-      existing + `it("attempt ${opts.attempt} line ${opts.context.startLine}", () => { expect(${opts.attempt}).toBe(${opts.attempt}); });\n`,
+      existing + `it("attempt ${opts.attempt} line ${opts.context.startLine}", () => { expect(Number("${opts.attempt}")).toBe(${opts.attempt}); });\n`,
       'utf8',
     );
     return {
@@ -282,7 +282,7 @@ it('defers on QUALITY_UNAVAILABLE without spending a second generation attempt',
     workerAttempts.push(opts.attempt);
     const testFile = join(opts.worktree.worktreePath, 'tests', 'multi.test.ts');
     const existing = await readFile(testFile, 'utf8');
-    await writeFile(testFile, existing + 'it("new", () => { expect(2).toBe(2); });\n', 'utf8');
+    await writeFile(testFile, existing + 'it("new", () => { expect(Number("2")).toBe(2); });\n', 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: 'sess_q',
@@ -400,7 +400,7 @@ it('runs Surgeon and Gatekeeper serially per shard across distinct files so seco
     const existing = await readFile(testFile, 'utf8');
     await writeFile(
       testFile,
-      existing + `it("${label}", () => { expect(1).toBe(1); });\n`,
+      existing + `it("${label}", () => { expect(Number("1")).toBe(1); });\n`,
       'utf8',
     );
     return {
@@ -480,7 +480,7 @@ it('does not block later files when the first file is deferred', async () => {
     const existing = await readFile(testFile, 'utf8');
     await writeFile(
       testFile,
-      existing + `it("attempt ${opts.attempt} ${opts.worktree.shardId}", () => { expect(1).toBe(1); });\n`,
+      existing + `it("attempt ${opts.attempt} ${opts.worktree.shardId}", () => { expect(Number("1")).toBe(1); });\n`,
       'utf8',
     );
     return {
@@ -540,7 +540,7 @@ it('fails closed on external integration branch divergence without overwriting e
     const testRel = opts.worktree.shardId === 'src/alpha.ts' ? 'tests/alpha.test.ts' : 'tests/beta.test.ts';
     const testFile = join(opts.worktree.worktreePath, testRel);
     const existing = await readFile(testFile, 'utf8');
-    await writeFile(testFile, existing + 'it("kills", () => { expect(1).toBe(1); });\n', 'utf8');
+    await writeFile(testFile, existing + 'it("kills", () => { expect(Number("1")).toBe(1); });\n', 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: `sess_${opts.worktree.shardId}`,
@@ -641,7 +641,7 @@ it('runs focused single-mutant follow-up when partial kill leaves 1 survivor, su
     const existing = await readFile(testFile, 'utf8');
     await writeFile(
       testFile,
-      existing + `it("kills attempt ${opts.attempt}", () => { expect(${opts.attempt}).toBe(${opts.attempt}); });\n`,
+      existing + `it("kills attempt ${opts.attempt}", () => { expect(Number("${opts.attempt}")).toBe(${opts.attempt}); });\n`,
       'utf8',
     );
     return {

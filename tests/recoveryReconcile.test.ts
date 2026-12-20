@@ -108,7 +108,7 @@ async function setupPatchingWithIntent(clusters: MutantCluster[] = [cluster1]) {
   const wt = await createShardWorktree(repoDir, 'src/a.ts');
   await writeFile(
     join(wt.worktreePath, 'tests', 'a.test.ts'),
-    'export {};\nimport { expect, it } from "vitest";\nit("kills a", () => { expect(1).toBe(1); });\n',
+    'export {};\nimport { expect, it } from "vitest";\nit("kills a", () => { expect(Number("1")).toBe(1); });\n',
     'utf8',
   );
   const diffHash = await computeCandidateDiffHash(wt);
@@ -433,7 +433,7 @@ it('sends intact phase=generated candidate directly to Gatekeeper via --shift wi
   const wt = await createShardWorktree(repoDir, 'src/a.ts');
   await writeFile(
     join(wt.worktreePath, 'tests', 'a.test.ts'),
-    'export {};\nimport { expect, it } from "vitest";\nit("kills a", () => { expect(1).toBe(1); });\n',
+    'export {};\nimport { expect, it } from "vitest";\nit("kills a", () => { expect(Number("1")).toBe(1); });\n',
     'utf8',
   );
   const candidateDiffHash = await computeCandidateDiffHash(wt);
@@ -543,7 +543,7 @@ it('resumes partial verified clusters on --shift by running only remaining clust
         workerCalls.push({ attempt: opts.attempt, line: opts.context.startLine, sessionId: opts.sessionId });
         const testFile = join(opts.worktree.worktreePath, 'tests', 'a.test.ts');
         const existing = await readFile(testFile, 'utf8');
-        await writeFile(testFile, existing + 'it("kills c2", () => { expect(2).toBe(2); });\n', 'utf8');
+        await writeFile(testFile, existing + 'it("kills c2", () => { expect(Number("2")).toBe(2); });\n', 'utf8');
         return {
           attempt: opts.attempt,
           sessionId: opts.sessionId ?? 'sess_k2_1',

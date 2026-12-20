@@ -1,6 +1,11 @@
+import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import type {
+  AfterTouchedFileScore,
+  PersistedVerificationEvidence,
+} from '../verification/verifyCandidate.js';
 import {
   type ClusterAttemptRecord,
   type PersistedSurgeonState,
@@ -143,6 +148,7 @@ export interface MorningReportData {
     mutationScoreBefore: ScoreMetric;
     baselineKilledFraction: ScoreMetric;
     mutationScoreAfter: ScoreMetric;
+    touchedFilesMeasuredAfter: ScoreMetric;
     projectedMutationScoreAfter: ProjectedScoreMetric;
     cost: CostSummary;
     tokenSavings: { status: 'not_measured'; reason: string };
@@ -174,6 +180,7 @@ export interface BuildMorningReportOptions {
   simulationMode?: boolean;
   liveProvenance?: boolean;
   finalStatusCountsByShard?: Record<string, ComparableStatusCounts>;
+  verificationEvidence?: PersistedVerificationEvidence | null;
   env?: NodeJS.ProcessEnv;
   now?: () => Date;
 }
@@ -388,7 +395,93 @@ function hasSimulationEvidence(
       if (attempt.usage?.status === 'unknown' && SIMULATION_MARKER_RE.test(attempt.usage.reason)) return true;
     }
   }
+  if (hasVerificationSimulationBoundary(options.verificationEvidence, shards)) {
+    return true;
+  }
   return false;
+}
+
+function hasVerificationSimulationBoundary(
+  verificationEvidence: PersistedVerificationEvidence | null | undefined,
+  shards: readonly ShardCheckpoint[],
+): boolean {
+  if (verificationEvidence?.shards) {
+    for (const clusterMap of Object.values(verificationEvidence.shards)) {
+      for (const entry of Object.values(clusterMap)) {
+        if (entry?.executionBoundary === 'simulated') return true;
+      }
+    }
+  }
+  for (const shard of shards) {
+    const clusters = ((shard.surgeonState ?? {}) as PersistedSurgeonState).clusters ?? {};
+    for (const cluster of Object.values(clusters)) {
+      if (cluster.verifiedEvidence?.executionBoundary === 'simulated') return true;
+    }
+  }
+  return false;
+}
+
+function computeTouchedFilesMeasuredAfter(
+  shards: readonly ShardCheckpoint[],
+  verificationEvidence: PersistedVerificationEvidence | null | undefined,
+  incompleteShift: boolean,
+): ScoreMetric {
+  const verifiedShards = shards.filter(s => s.state === 'VERIFIED');
+  if (verifiedShards.length === 0) {
+    return { value: null, status: 'unknown' };
+  }
+
+  const byFile = new Map<string, AfterTouchedFileScore>();
+  let shardsWithAfter = 0;
+
+  for (const shard of verifiedShards) {
+    const scores = collectShardAfterScores(shard, verificationEvidence);
+    if (scores.length === 0) continue;
+    shardsWithAfter += 1;
+    for (const score of scores) {
+      byFile.set(score.filePath, score);
+    }
+  }
+
+  if (shardsWithAfter === 0 || byFile.size === 0) {
+    return { value: null, status: 'unknown' };
+  }
+
+  let detected = 0;
+  let valid = 0;
+  for (const score of byFile.values()) {
+    detected += score.killed + score.timeout;
+    valid += Math.max(0, score.total - score.ignored - score.compileError);
+  }
+  if (valid === 0) {
+    return { value: null, status: 'unknown' };
+  }
+  const status: MetricStatus = shardsWithAfter === verifiedShards.length && !incompleteShift ? 'measured' : 'partial';
+  return {
+    value: Number(Math.min(100, (detected / valid) * 100).toFixed(2)),
+    status,
+  };
+}
+
+function collectShardAfterScores(
+  shard: ShardCheckpoint,
+  verificationEvidence: PersistedVerificationEvidence | null | undefined,
+): AfterTouchedFileScore[] {
+  const fromArtifact = verificationEvidence?.shards?.[shard.id];
+  if (fromArtifact && Object.keys(fromArtifact).length > 0) {
+    return Object.values(fromArtifact)
+      .map(entry => entry.afterTouchedFileScore)
+      .filter((s): s is AfterTouchedFileScore => Boolean(s && typeof s.total === 'number'));
+  }
+  const clusters = ((shard.surgeonState ?? {}) as PersistedSurgeonState).clusters ?? {};
+  const scores: AfterTouchedFileScore[] = [];
+  for (const cluster of Object.values(clusters)) {
+    const s = cluster.verifiedEvidence?.afterTouchedFileScore;
+    if (s && typeof s.total === 'number') {
+      scores.push(s);
+    }
+  }
+  return scores;
 }
 
 function determineExecutionBoundary(
@@ -723,6 +816,11 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
     options.finalStatusCountsByShard ?? persistedFinalCounts,
     incompleteShift,
   );
+  const touchedFilesMeasuredAfter = computeTouchedFilesMeasuredAfter(
+    shards,
+    options.verificationEvidence,
+    incompleteShift,
+  );
 
   // Projected after score: only using verified kills matched against baseline Survived/NoCoverage identities, clamped <= 100
   const baselineUndetected = collectBaselineUndetectedIdentities(shards);
@@ -822,6 +920,7 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
       mutationScoreBefore,
       baselineKilledFraction,
       mutationScoreAfter,
+      touchedFilesMeasuredAfter,
       projectedMutationScoreAfter,
       cost: aggregateCost(shards),
       tokenSavings: {
@@ -843,6 +942,22 @@ export function buildMorningReportData(options: BuildMorningReportOptions): Morn
   };
 }
 
+export async function loadVerifiedVerificationEvidence(
+  checkpoint: NightshiftCheckpoint | null | undefined,
+): Promise<PersistedVerificationEvidence | null> {
+  const ref = checkpoint?.verificationRef;
+  if (!ref) return null;
+  const raw = await readFile(ref.path, 'utf8');
+  const actualSha = createHash('sha256').update(raw, 'utf8').digest('hex');
+  if (actualSha !== ref.sha256) {
+    throw new Error(`Verification evidence SHA-256 mismatch at ${ref.path}`);
+  }
+  if (ref.bytes !== undefined && Buffer.byteLength(raw, 'utf8') !== ref.bytes) {
+    throw new Error(`Verification evidence byte size mismatch at ${ref.path}`);
+  }
+  return JSON.parse(raw) as PersistedVerificationEvidence;
+}
+
 export async function loadMorningReportData(options: {
   statePath?: string;
   logPath?: string;
@@ -862,10 +977,12 @@ export async function loadMorningReportData(options: {
   } catch {
     rawLogText = '';
   }
+  const verificationEvidence = await loadVerifiedVerificationEvidence(checkpoint);
 
   const data = buildMorningReportData({
     checkpoint,
     rawLogText,
+    verificationEvidence,
     ...(options.repoPath ? { repoPath: options.repoPath } : {}),
     ...(options.integrationBranch ? { integrationBranch: options.integrationBranch } : {}),
     ...(options.simulationMode !== undefined ? { simulationMode: options.simulationMode } : {}),

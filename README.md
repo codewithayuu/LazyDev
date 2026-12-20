@@ -162,6 +162,65 @@ RUN_ID="nightly-2026-12-17"
 - **Target repo quality gate:** Configured per shift via `--quality sonar-eu` (`--target-project`, `--sonar-org`, `--sonar-branch`, `--sonar-ref`) or `--quality external` (`--target-project`, `--quality-cmd`).
 - **Orchestrator repo (`stryker-nightshift`) own Sonar:** Read-only offline readiness check via `npm run sonar:check`, and opt-in analysis via `npm run sonar:analyze` (requires `SONAR_TOKEN` and `NIGHTSHIFT_ALLOW_SONAR_UPLOAD=1`; never used as the target gate).
 
+## LazyDev Runner, M6 Delivery & MCP Usage
+
+### LazyDev Start & Resume (`npm run lazydev`)
+
+`npm run lazydev -- start` (or `lazydev start`) runs the risk-prioritized shift pipeline while preserving all `nightshift` flags (`--repo`, `--repos`, `--mutate`, `--max-shards`, `--budget-usd`, `--quality`, `--runs-root`, `--run-id`, `--resume`, `--dry-run`, `--final-rescan` / `--no-final-rescan`):
+
+```bash
+npm run lazydev -- start \
+  --repo /path/to/target-repo \
+  --quality external \
+  --target-project my-target-key \
+  --quality-cmd /path/to/checker \
+  --workers 2 \
+  --run-id lazydev-2026-12-20
+```
+
+- **Queue-only inspection:** Add `--queue-only` to build `runs/<runId>/queue.json` using SonarCloud EU metrics (with `--sonar-timeout-ms <ms>`), local complexity metrics, and `@future-agi/omega-memory` (`--memory-path <path>`), then exit without running the crew.
+- **Crash-safe resume:** `npm run lazydev -- start --resume <runId> --repo /path/to/target-repo --quality <mode>` verifies `repoPath` and `queueRef` SHA-256 integrity, skips already-verified shards, reuses valid cached `autopsyRef` / `draftPrRef` artifacts, and never duplicates Draft PRs.
+
+### M6 Autopsy & Draft PR Delivery
+
+After a non-dry-run shift completes, LazyDev writes `runs/<runId>/night-shift-autopsy.html` atomically (receipt KPIs, timeline SVG with SIGKILL/cheat/tombstone pins, redline details, and expandable evidence) and records `autopsyRef` in `nightshift-state.json`.
+
+Opt-in Draft PR delivery uses `@octokit/rest` (requiring `GITHUB_TOKEN` or `GH_TOKEN` unless an `octokit` client is injected in tests):
+
+```bash
+npm run lazydev -- start \
+  --repo /path/to/target-repo \
+  --quality external \
+  --quality-cmd /path/to/checker \
+  --open-draft-pr \
+  --github-owner my-org \
+  --github-repo my-repo \
+  --feature-branch nightshift/mutants-killed \
+  --publish-feature-branch \
+  --evidence-base-url https://ci.example.com/artifacts
+```
+
+- **Safety & Verification:** Never writes to `main`/`master`, never auto-merges, and never updates or labels an existing non-draft (`draft: false`) or wrong-base PR as a draft. Requires matching owner, `base`, `draft: true`, and verified `head.sha` in Octokit responses.
+- **Remote Publish Opt-In:** Without `--publish-feature-branch`, the configured remote (`origin`) must already point to the exact verified local `headSha`. With `--publish-feature-branch`, Nightshift verifies the remote URL matches `<owner>/<repo>` and performs a non-force fast-forward push of the exact verified SHA only.
+- **Idempotence & Evidence Links:** `runs/<runId>/draft-pr.json` records `bodySha256` and `headSha`. Re-runs skip duplicate API calls when unchanged and update the existing Draft PR if evidence or `headSha` changed. PR bodies include Markdown links to `runs/<runId>/` artifacts (prefixed by `--evidence-base-url` / `NIGHTSHIFT_EVIDENCE_BASE_URL` when set).
+
+### MCP Server (`npm run mcp`)
+
+Start the stdio MCP server with `npm run mcp` to expose 6 read/workflow tools confined to the configured `runsRoot` (all outputs secret-redacted; blind holdout tests are never leaked):
+
+- `get_morning_report`: Returns the latest Markdown morning report or checkpoint summary.
+- `get_deferred_shard`: Returns persisted state, attempts, and failure details for a `shardId`.
+- `prepare_handoff`: Returns a structured Tirion handoff brief and CLI command for a `shardId`.
+- `get_autopsy`: Returns the structured M6 autopsy summary, caught cheats, and holdout scores for a `runId`.
+- `resolve_spec_question`: Records a human decision for a `questionId` in `spec_questions.json` and Omega Memory, clearing resolved tombstones.
+- `resume_shift`: Returns a safe shell-escaped CLI `--resume` command and prewarmed context for a `runId`.
+
+### Limitations
+
+- **Live GitHub & Sonar credentials:** Live Draft PR delivery requires `GITHUB_TOKEN`/`GH_TOKEN`, and `sonar-eu` requires `SONAR_TOKEN`.
+- **No auto-merge or force-push:** Draft PRs require human review; diverged remote branches fail closed rather than force-pushing.
+- **Budget & Simulation Boundaries:** `--budget-usd` is a post-call estimate cutoff, not a provider hard cap. `npm run test:pull-the-plug` exercises real Git worktrees, `flock`, and checkpoints with simulated Stryker/Tirion/quality boundaries.
+
 ## AI Tools & Development Disclosure
 
 - **Primary Coding & Runtime Agent:** **Tirion** is used as the primary coding/development agent during project development and as the runtime `Surgeon` worker generating targeted Vitest tests inside isolated Git worktrees.

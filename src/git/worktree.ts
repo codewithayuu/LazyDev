@@ -52,9 +52,20 @@ export interface ShardWorktreeHandle {
 
 export interface VerificationEvidence {
   diffHash: string;
+  candidateCommitSha?: string;
+  candidateTreeSha?: string;
   vitest: { passed: boolean; summary?: string };
   mutation: { killedMutants: readonly string[] };
   qualityGate: { passed: boolean; summary?: string };
+}
+
+export interface PreparedCandidateCommit {
+  commitSha: string;
+  treeSha: string;
+  baseSha: string;
+  diffHash: string;
+  files: string[];
+  entries: ReadonlyArray<CandidateSnapshotEntry>;
 }
 
 export interface CandidatePatchInspection {
@@ -255,18 +266,163 @@ export async function isWorktreeClean(worktreePath: string): Promise<boolean> {
   return status.stdout.length === 0;
 }
 
+export async function prepareCandidateCommit(
+  handle: ShardWorktreeHandle,
+  options: {
+    expectedDiffHash?: string;
+    expectedFiles?: readonly string[];
+    commitMessage?: string;
+  } = {},
+): Promise<PreparedCandidateCommit> {
+  const snapshot = await inspectCandidateSnapshot(handle);
+  if (options.expectedDiffHash !== undefined && snapshot.diffHash !== options.expectedDiffHash) {
+    throw new WorktreeError(
+      'EVIDENCE_MISMATCH',
+      `Candidate diffHash ${snapshot.diffHash} does not match expected ${options.expectedDiffHash}`,
+    );
+  }
+  if (options.expectedFiles !== undefined) {
+    const expected = [...options.expectedFiles].sort(compareText);
+    if (
+      snapshot.files.length !== expected.length ||
+      snapshot.files.some((file, idx) => file !== expected[idx])
+    ) {
+      throw new WorktreeError(
+        'UNSAFE_PATCH',
+        `Candidate modified unexpected files: ${snapshot.files.join(', ')}`,
+      );
+    }
+  }
+  const message = options.commitMessage ?? `test(nightshift): candidate patch for ${handle.shardId}`;
+  const commitSha = await createVerifiedTreeCommit(handle, snapshot.entries, message);
+  const treeSha = await revParse(handle.repoRoot, `${commitSha}^{tree}`);
+  return {
+    commitSha,
+    treeSha,
+    baseSha: handle.baseSha,
+    diffHash: snapshot.diffHash,
+    files: snapshot.files,
+    entries: snapshot.entries,
+  };
+}
+
+export async function verifyPreparedCandidateCommit(
+  handle: ShardWorktreeHandle,
+  prepared: {
+    commitSha: string;
+    treeSha?: string;
+    diffHash: string;
+    expectedFiles?: readonly string[];
+  },
+): Promise<{ snapshot: CandidateSnapshot; treeSha: string }> {
+  const snapshot = await inspectCandidateSnapshot(handle);
+  if (snapshot.diffHash !== prepared.diffHash) {
+    throw new WorktreeError(
+      'EVIDENCE_MISMATCH',
+      `Verification evidence diffHash ${prepared.diffHash} does not match candidate ${snapshot.diffHash}`,
+    );
+  }
+  if (prepared.expectedFiles !== undefined) {
+    const expected = [...prepared.expectedFiles].sort(compareText);
+    if (
+      snapshot.files.length !== expected.length ||
+      snapshot.files.some((file, idx) => file !== expected[idx])
+    ) {
+      throw new WorktreeError(
+        'UNSAFE_PATCH',
+        `Candidate modified unexpected files: ${snapshot.files.join(', ')}`,
+      );
+    }
+  }
+  const treeSha = await verifyCommitMatchesEntries(
+    handle.repoRoot,
+    handle.baseSha,
+    prepared.commitSha,
+    snapshot.entries,
+    prepared.treeSha,
+  );
+  return { snapshot, treeSha };
+}
+
+async function verifyCommitMatchesEntries(
+  repoRoot: string,
+  baseSha: string,
+  commitSha: string,
+  expectedEntries: ReadonlyArray<CandidateSnapshotEntry>,
+  expectedTreeSha?: string,
+): Promise<string> {
+  const parents = (await runGit(repoRoot, ['rev-list', '--parents', '-n', '1', commitSha]))
+    .stdout.trim().split(/\s+/);
+  if (parents.length !== 2 || parents[0] !== commitSha || parents[1] !== baseSha) {
+    throw new WorktreeError('GIT_FAILED', `Commit ${commitSha} is not a sole-parent child of ${baseSha}`);
+  }
+  const actualTreeSha = await revParse(repoRoot, `${commitSha}^{tree}`);
+  if (expectedTreeSha !== undefined && actualTreeSha !== expectedTreeSha) {
+    throw new WorktreeError('GIT_FAILED', `Commit ${commitSha} tree ${actualTreeSha} does not match ${expectedTreeSha}`);
+  }
+
+  const { stdout: rawDiff } = await runGit(repoRoot, [
+    'diff-tree',
+    '--no-commit-id',
+    '-r',
+    '--raw',
+    '-z',
+    baseSha,
+    commitSha,
+  ]);
+  const tokens = rawDiff.split('\0').filter(Boolean);
+  const commitEntries: CandidateSnapshotEntry[] = [];
+  for (let i = 0; i < tokens.length; i += 2) {
+    const meta = tokens[i];
+    const filePath = tokens[i + 1];
+    if (!meta || !filePath) {
+      throw new WorktreeError('UNSAFE_PATCH', `Malformed diff-tree entry for commit ${commitSha}`);
+    }
+    const parts = meta.replace(/^:/, '').split(/\s+/);
+    const newMode = parts[1];
+    const newSha = parts[3];
+    const status = parts[4];
+    if ((status !== 'A' && status !== 'M') || (newMode !== '100644' && newMode !== '100755') || !newSha) {
+      throw new WorktreeError('UNSAFE_PATCH', `Commit ${commitSha} contains invalid entry (${meta})`);
+    }
+    const content = await runGitBuffer(repoRoot, ['cat-file', 'blob', newSha]);
+    commitEntries.push({ path: filePath, mode: newMode, content });
+  }
+  commitEntries.sort((left, right) => compareText(left.path, right.path));
+  const sortedExpected = [...expectedEntries].sort((left, right) => compareText(left.path, right.path));
+  if (hashCandidateFiles(baseSha, commitEntries) !== hashCandidateFiles(baseSha, sortedExpected)) {
+    throw new WorktreeError('EVIDENCE_MISMATCH', `Commit ${commitSha} tree contents do not match candidate snapshot`);
+  }
+  return actualTreeSha;
+}
+
 export async function promoteVerifiedPatch(
   handle: ShardWorktreeHandle,
   evidence: VerificationEvidence,
   commitMessage?: string,
 ): Promise<PromotionResult> {
   assertVerificationEvidence(evidence);
-  const snapshot = await inspectCandidateSnapshot(handle);
-  if (evidence.diffHash !== snapshot.diffHash) {
-    throw new WorktreeError(
-      'EVIDENCE_MISMATCH',
-      `Verification evidence diffHash ${evidence.diffHash} does not match candidate ${snapshot.diffHash}`,
-    );
+  let snapshot: CandidateSnapshot;
+  let commitSha: string;
+
+  if (evidence.candidateCommitSha) {
+    const verified = await verifyPreparedCandidateCommit(handle, {
+      commitSha: evidence.candidateCommitSha,
+      treeSha: evidence.candidateTreeSha,
+      diffHash: evidence.diffHash,
+    });
+    snapshot = verified.snapshot;
+    commitSha = evidence.candidateCommitSha;
+  } else {
+    snapshot = await inspectCandidateSnapshot(handle);
+    if (evidence.diffHash !== snapshot.diffHash) {
+      throw new WorktreeError(
+        'EVIDENCE_MISMATCH',
+        `Verification evidence diffHash ${evidence.diffHash} does not match candidate ${snapshot.diffHash}`,
+      );
+    }
+    const message = commitMessage ?? `test(nightshift): kill ${evidence.mutation.killedMutants.length} surviving mutants in ${handle.shardId}`;
+    commitSha = await createVerifiedTreeCommit(handle, snapshot.entries, message);
   }
 
   const currentSha = await getBranchSha(handle.repoRoot, INTEGRATION_BRANCH);
@@ -276,9 +432,6 @@ export async function promoteVerifiedPatch(
       `Integration branch ${INTEGRATION_BRANCH} moved from ${handle.baseSha} to ${currentSha ?? 'missing'}`,
     );
   }
-
-  const message = commitMessage ?? `test(nightshift): kill ${evidence.mutation.killedMutants.length} surviving mutants in ${handle.shardId}`;
-  const commitSha = await createVerifiedTreeCommit(handle, snapshot.entries, message);
 
   try {
     await runGit(handle.repoRoot, [
@@ -310,7 +463,13 @@ export type IntentCommitVerification =
 
 export async function verifyPromotedCommitMatchesIntent(
   repoPath: string,
-  intent: { baseSha: string; diffHash: string; expectedTestPath: string },
+  intent: {
+    baseSha: string;
+    diffHash: string;
+    expectedTestPath: string;
+    candidateCommitSha?: string;
+    candidateTreeSha?: string;
+  },
 ): Promise<IntentCommitVerification> {
   const repoRoot = await resolveGitRepoRoot(repoPath);
   const branchHead = await getBranchSha(repoRoot, INTEGRATION_BRANCH);
@@ -329,6 +488,21 @@ export async function verifyPromotedCommitMatchesIntent(
   const candidateCommit = revList[0];
   if (!candidateCommit) {
     return { status: 'diverged', reason: `No first-parent commit found between ${intent.baseSha} and ${branchHead}` };
+  }
+  if (intent.candidateCommitSha && candidateCommit !== intent.candidateCommitSha) {
+    return {
+      status: 'diverged',
+      reason: `Promoted commit ${candidateCommit} does not match prepared candidateCommitSha ${intent.candidateCommitSha}`,
+    };
+  }
+  if (intent.candidateTreeSha) {
+    const actualTree = await revParse(repoRoot, `${candidateCommit}^{tree}`);
+    if (actualTree !== intent.candidateTreeSha) {
+      return {
+        status: 'diverged',
+        reason: `Promoted commit ${candidateCommit} tree ${actualTree} does not match ${intent.candidateTreeSha}`,
+      };
+    }
   }
 
   const parents = (await runGit(repoRoot, ['rev-list', '--parents', '-n', '1', candidateCommit]))

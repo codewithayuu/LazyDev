@@ -14,9 +14,11 @@ import {
   ensureIntegrationBranch,
   inspectCandidatePatch,
   inspectCandidateSnapshot,
+  prepareCandidateCommit,
   promoteVerifiedPatch,
   removeShardWorktree,
   shardSlug,
+  verifyPreparedCandidateCommit,
 } from '../src/git/worktree.js';
 
 const execFileAsync = promisify(execFile);
@@ -380,4 +382,112 @@ it('refuses cleanup when owned scratch branch has an unexpected commit, preservi
   expect(await git(repoDir, ['rev-parse', `refs/heads/${handle.branchName}`])).toBe(wipSha);
 
   await git(repoDir, ['worktree', 'remove', '--force', handle.worktreePath]);
+});
+
+it('prepares immutable commit before scan without moving refs and promotes only that identical commit', async () => {
+  const handle = await createShardWorktree(repoDir, 'src/alpha.ts');
+  const testFile = join(handle.worktreePath, 'tests', 'alpha.test.ts');
+  await writeFile(testFile, 'export const prepared = true;\n', 'utf8');
+
+  const prepared = await prepareCandidateCommit(handle, { expectedFiles: ['tests/alpha.test.ts'] });
+  expect(prepared.commitSha).toMatch(/^[0-9a-f]{40}$/);
+  expect(await git(repoDir, ['rev-parse', `refs/heads/${INTEGRATION_BRANCH}`])).toBe(handle.baseSha);
+  expect(await git(repoDir, ['rev-parse', `refs/heads/${handle.branchName}`])).toBe(handle.baseSha);
+
+  const verified = await verifyPreparedCandidateCommit(handle, {
+    commitSha: prepared.commitSha,
+    treeSha: prepared.treeSha,
+    diffHash: prepared.diffHash,
+    expectedFiles: ['tests/alpha.test.ts'],
+  });
+  expect(verified.treeSha).toBe(prepared.treeSha);
+
+  const promoted = await promoteVerifiedPatch(handle, {
+    diffHash: prepared.diffHash,
+    candidateCommitSha: prepared.commitSha,
+    candidateTreeSha: prepared.treeSha,
+    vitest: { passed: true },
+    mutation: { killedMutants: ['m1'] },
+    qualityGate: { passed: true },
+  });
+  expect(promoted.commitSha).toBe(prepared.commitSha);
+  expect(await git(repoDir, ['rev-parse', `refs/heads/${INTEGRATION_BRANCH}`])).toBe(prepared.commitSha);
+
+  await removeShardWorktree(repoDir, handle.worktreePath, handle.branchName);
+});
+
+it('rejects promotion if worktree changes after prepareCandidateCommit', async () => {
+  const handle = await createShardWorktree(repoDir, 'src/alpha.ts');
+  const testFile = join(handle.worktreePath, 'tests', 'alpha.test.ts');
+  await writeFile(testFile, 'export const v1 = 1;\n', 'utf8');
+  const prepared = await prepareCandidateCommit(handle);
+
+  await writeFile(testFile, 'export const v2 = 2;\n', 'utf8');
+  await expect(
+    promoteVerifiedPatch(handle, {
+      diffHash: prepared.diffHash,
+      candidateCommitSha: prepared.commitSha,
+      candidateTreeSha: prepared.treeSha,
+      vitest: { passed: true },
+      mutation: { killedMutants: ['m1'] },
+      qualityGate: { passed: true },
+    }),
+  ).rejects.toSatisfy((e: unknown) => e instanceof WorktreeError && e.code === 'EVIDENCE_MISMATCH');
+
+  expect(await git(repoDir, ['rev-parse', `refs/heads/${INTEGRATION_BRANCH}`])).toBe(handle.baseSha);
+  await removeShardWorktree(repoDir, handle.worktreePath, handle.branchName);
+});
+
+it('rejects prepareCandidateCommit on diffHash or file mismatch and verifyPromotedCommitMatchesIntent on SHA mismatch', async () => {
+  const handle = await createShardWorktree(repoDir, 'src/alpha.ts');
+  const testFile = join(handle.worktreePath, 'tests', 'alpha.test.ts');
+  await writeFile(testFile, 'export const v1 = 1;\n', 'utf8');
+
+  await expect(
+    prepareCandidateCommit(handle, { expectedDiffHash: 'wrong-hash' }),
+  ).rejects.toSatisfy((e: unknown) => e instanceof WorktreeError && e.code === 'EVIDENCE_MISMATCH');
+
+  await expect(
+    prepareCandidateCommit(handle, { expectedFiles: ['tests/other.test.ts'] }),
+  ).rejects.toSatisfy((e: unknown) => e instanceof WorktreeError && e.code === 'UNSAFE_PATCH');
+
+  const prepared = await prepareCandidateCommit(handle);
+  const promoted = await promoteVerifiedPatch(handle, {
+    diffHash: prepared.diffHash,
+    candidateCommitSha: prepared.commitSha,
+    candidateTreeSha: prepared.treeSha,
+    vitest: { passed: true },
+    mutation: { killedMutants: ['m1'] },
+    qualityGate: { passed: true },
+  });
+  expect(promoted.commitSha).toBe(prepared.commitSha);
+
+  const { verifyPromotedCommitMatchesIntent } = await import('../src/git/worktree.js');
+  const matched = await verifyPromotedCommitMatchesIntent(repoDir, {
+    baseSha: handle.baseSha,
+    diffHash: prepared.diffHash,
+    expectedTestPath: 'tests/alpha.test.ts',
+    candidateCommitSha: prepared.commitSha,
+    candidateTreeSha: prepared.treeSha,
+  });
+  expect(matched).toEqual({ status: 'matched', commitSha: prepared.commitSha });
+
+  const shaMismatch = await verifyPromotedCommitMatchesIntent(repoDir, {
+    baseSha: handle.baseSha,
+    diffHash: prepared.diffHash,
+    expectedTestPath: 'tests/alpha.test.ts',
+    candidateCommitSha: 'f'.repeat(40),
+  });
+  expect(shaMismatch.status).toBe('diverged');
+
+  const treeMismatch = await verifyPromotedCommitMatchesIntent(repoDir, {
+    baseSha: handle.baseSha,
+    diffHash: prepared.diffHash,
+    expectedTestPath: 'tests/alpha.test.ts',
+    candidateCommitSha: prepared.commitSha,
+    candidateTreeSha: 'e'.repeat(40),
+  });
+  expect(treeMismatch.status).toBe('diverged');
+
+  await removeShardWorktree(repoDir, handle.worktreePath, handle.branchName);
 });

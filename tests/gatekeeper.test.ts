@@ -109,7 +109,7 @@ afterEach(async () => {
 it('passes all gates when targeted mutants are Killed even with changed IDs and unrelated mutants', async () => {
   await writeFile(
     join(worktree.worktreePath, 'tests', 'alpha.test.ts'),
-    baseTest + 'it("kills both", () => { expect(2).toBe(2); });\n',
+    baseTest + 'it("kills both", () => { expect(Number("2")).toBe(2); });\n',
     'utf8',
   );
 
@@ -449,7 +449,7 @@ it('enforces AST additive test preservation for multiline matchers, early return
 it('exercises default runPnpmTest subprocess success, failure, and timeout via controlled fake pnpm', async () => {
   await writeFile(
     join(worktree.worktreePath, 'tests', 'alpha.test.ts'),
-    baseTest + 'it("new", () => { expect(2).toBe(2); });\n',
+    baseTest + 'it("new", () => { expect(Number("2")).toBe(2); });\n',
     'utf8',
   );
 

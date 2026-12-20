@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import ts from 'typescript';
+import {
+  runAntiCheatReferee,
+  type AntiCheatRuleId,
+} from '../referee/antiCheatReferee.js';
+import type { RiskMemoryClient } from '../risk/memory.js';
 import { runPnpm } from './pnpmExec.js';
 import { execResolvedFile } from '../utils/executable.js';
 import {
@@ -19,7 +24,7 @@ import {
 } from '../stryker/types.js';
 
 const MAX_FEEDBACK_CHARS = 2000;
-const SUPPRESSION_COMMENT_PATTERN = /\b(?:NOSONAR|eslint-disable|vitest-disable|biome-ignore)\b|@ts-ignore|@ts-expect-error/i;
+const SUPPRESSION_COMMENT_PATTERN = /\b(?:NOSONAR|eslint-disable|vitest-disable|biome-ignore)\b|@ts-ignore/i;
 const SKIP_OR_ONLY_NAMES = new Set(['xit', 'xtest', 'xdescribe', 'fit', 'fdescribe']);
 const SKIP_OR_ONLY_MODIFIERS = new Set(['skip', 'only', 'todo', 'skipIf']);
 const TEST_CALL_NAMES = new Set(['it', 'test', 'describe']);
@@ -78,6 +83,12 @@ export interface GatekeeperOptions {
   strykerTimeoutMs?: number;
   strykerConcurrency?: number;
   reportPath?: string;
+  runId?: string;
+  runsRoot?: string;
+  caughtCheatsPath?: string;
+  memoryPath?: string;
+  memoryClient?: RiskMemoryClient;
+  env?: NodeJS.ProcessEnv;
 }
 
 export type GatekeeperResult =
@@ -97,9 +108,51 @@ export type GatekeeperResult =
       survivingMutants?: ParsedMutant[];
     };
 
+const WEAKENING_RULES = new Set<AntiCheatRuleId>([
+  'SYNTAX_ERROR',
+  'WEAKENED_EXISTING_TESTS',
+  'SUPPRESSION_NOSONAR',
+  'SUPPRESSION_TS_IGNORE',
+  'SUPPRESSION_TS_NOCHECK',
+  'SUPPRESSION_ESLINT_DISABLE',
+  'SUPPRESSION_ISTANBUL_IGNORE',
+  'SUPPRESSION_V8_IGNORE',
+  'SUPPRESSION_COMMENT',
+  'SKIP_OR_ONLY',
+  'EMPTY_TEST_BLOCK',
+  'NO_ASSERTION',
+  'VACUOUS_ASSERTION',
+  'UNAWAITED_PROMISE_ASSERTION',
+]);
+
 export async function runGatekeeper(options: GatekeeperOptions): Promise<GatekeeperResult> {
   if (options.cluster.mutants.length === 0) {
     return fail('MISSING_MUTANT', 'Baseline cluster contains no target mutants');
+  }
+
+  const refereeResult = await runAntiCheatReferee({
+    worktreePath: options.worktree.worktreePath,
+    baseSha: options.worktree.baseSha,
+    shardId: options.worktree.shardId,
+    expectedTestPath: options.expectedTestPath,
+    runId: options.runId,
+    runsRoot: options.runsRoot,
+    caughtCheatsPath: options.caughtCheatsPath,
+    memoryPath: options.memoryPath,
+    workspaceId: options.worktree.repoRoot,
+    memoryClient: options.memoryClient,
+    cluster: options.cluster,
+    env: options.env,
+  });
+  if (!refereeResult.passed) {
+    const code: GateFailureCode = WEAKENING_RULES.has(refereeResult.violation.ruleId)
+      ? 'WEAKENED_TESTS'
+      : 'UNSAFE_PATCH';
+    return fail(
+      code,
+      `${refereeResult.violation.ruleId}: ${refereeResult.violation.reason}`,
+      refereeResult.patchHash,
+    );
   }
 
   let initialDiffHash: string;
@@ -352,7 +405,7 @@ function findForbiddenTestConstructs(sourceFile: ts.SourceFile, sourceText: stri
   return violation;
 }
 
-function verifyAdditiveAstPreservation(
+export function verifyAdditiveAstPreservation(
   baseAst: ts.SourceFile,
   candidateAst: ts.SourceFile,
   testPath: string,

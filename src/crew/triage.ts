@@ -1,5 +1,6 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { computePatchFingerprint } from '../risk/memory.js';
 import type { ShardCheckpoint } from '../state/checkpoint.js';
 import {
   isActionableStatus,
@@ -89,6 +90,7 @@ export type TriageDecision =
 export interface TriageShardOptions {
   repoPath: string;
   shard: Pick<ShardCheckpoint, 'id' | 'clusters'>;
+  rejectedFingerprints?: ReadonlySet<string> | readonly string[];
 }
 
 export function parsePersistedClusters(
@@ -240,6 +242,49 @@ async function readValidatedSourceText(repoPath: string, sourcePath: string): Pr
   }
 }
 
+function filterClusterMutants(
+  cluster: MutantCluster,
+  shardId: string,
+  sourceText: string | undefined,
+  rejectedSet: ReadonlySet<string>,
+  equivalentMutants: EquivalentMutantRecord[],
+): { remaining: ParsedMutant[]; rejectedCount: number } {
+  const remaining: ParsedMutant[] = [];
+  let rejectedCount = 0;
+
+  for (const mutant of cluster.mutants) {
+    const fp = computePatchFingerprint({
+      mutatorName: mutant.mutatorName,
+      file: shardId,
+      line: mutant.location.start.line,
+      col: mutant.location.start.column,
+      replacement: mutant.replacement,
+    });
+    if (rejectedSet.has(fp)) {
+      rejectedCount += 1;
+      continue;
+    }
+    if (sourceText !== undefined) {
+      const eq = evaluateStringDefaultParamEquivalence(sourceText, shardId, mutant);
+      if (eq.equivalent) {
+        equivalentMutants.push({
+          id: mutant.id,
+          filePath: mutant.filePath,
+          mutatorName: mutant.mutatorName,
+          line: mutant.location.start.line,
+          ...(mutant.original !== undefined ? { original: mutant.original } : {}),
+          replacement: mutant.replacement,
+          reason: eq.reason,
+        });
+        continue;
+      }
+    }
+    remaining.push(mutant);
+  }
+
+  return { remaining, rejectedCount };
+}
+
 export async function triageShard(options: TriageShardOptions): Promise<TriageDecision> {
   const clusters = parsePersistedClusters(options.shard.clusters, options.shard.id);
   const rawActionable = clusters.reduce((sum, c) => sum + c.mutants.length, 0);
@@ -255,31 +300,18 @@ export async function triageShard(options: TriageShardOptions): Promise<TriageDe
   }
 
   const sourceText = await readValidatedSourceText(options.repoPath, options.shard.id);
+  const rejectedSet = options.rejectedFingerprints instanceof Set
+    ? options.rejectedFingerprints
+    : new Set(options.rejectedFingerprints ?? []);
   const equivalentMutants: EquivalentMutantRecord[] = [];
   const filteredClusters: MutantCluster[] = [];
+  let rejectedCount = 0;
 
   for (const cluster of clusters) {
-    const remaining: ParsedMutant[] = [];
-    for (const mutant of cluster.mutants) {
-      if (sourceText !== undefined) {
-        const eq = evaluateStringDefaultParamEquivalence(sourceText, options.shard.id, mutant);
-        if (eq.equivalent) {
-          equivalentMutants.push({
-            id: mutant.id,
-            filePath: mutant.filePath,
-            mutatorName: mutant.mutatorName,
-            line: mutant.location.start.line,
-            ...(mutant.original !== undefined ? { original: mutant.original } : {}),
-            replacement: mutant.replacement,
-            reason: eq.reason,
-          });
-          continue;
-        }
-      }
-      remaining.push(mutant);
-    }
-    if (remaining.length > 0) {
-      filteredClusters.push({ ...cluster, mutants: remaining });
+    const filtered = filterClusterMutants(cluster, options.shard.id, sourceText, rejectedSet, equivalentMutants);
+    rejectedCount += filtered.rejectedCount;
+    if (filtered.remaining.length > 0) {
+      filteredClusters.push({ ...cluster, mutants: filtered.remaining });
     }
   }
 
@@ -292,6 +324,15 @@ export async function triageShard(options: TriageShardOptions): Promise<TriageDe
       shardId: options.shard.id,
       reason: equivalentMutants.map(e => `${e.id} (line ${e.line}): ${e.reason}`).join('; '),
       equivalentMutants,
+      clusters: [],
+      actionableCount: 0,
+    };
+  }
+  if (actionableCount === 0 && rejectedCount > 0) {
+    return {
+      decision: 'NO_ACTIONABLE',
+      shardId: options.shard.id,
+      reason: `All ${rejectedCount} actionable mutant(s) matched prior rejected patch fingerprints`,
       clusters: [],
       actionableCount: 0,
     };

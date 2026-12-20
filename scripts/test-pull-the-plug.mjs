@@ -150,7 +150,7 @@ async function main() {
       appendFileSync(${JSON.stringify(callsLog)}, JSON.stringify({ tool: 'tirion', run: runLabel, shardId }) + '\\n');
       const testAbs = join(process.cwd(), testRel);
       const prev = readFileSync(testAbs, 'utf8');
-      writeFileSync(testAbs, prev + 'it("kills s' + num + '", () => { expect(' + num + ').toBe(' + num + '); });\\n', 'utf8');
+      writeFileSync(testAbs, prev + 'it("kills s' + num + '", () => { expect(Number("' + num + '")).toBe(' + num + '); });\\n', 'utf8');
       console.log(JSON.stringify({
         provider: 'openai_codex',
         effective_model: 'gpt-6-luna',

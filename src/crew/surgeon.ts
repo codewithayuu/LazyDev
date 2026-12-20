@@ -92,6 +92,18 @@ export interface VerifiedClusterEvidence {
   qualityGatePassed: boolean;
   qualityGateSummary: string;
   diffHash: string;
+  afterTouchedFileScore?: {
+    filePath: string;
+    total: number;
+    killed: number;
+    survived: number;
+    timeout: number;
+    noCoverage: number;
+    compileError: number;
+    ignored: number;
+    mutationScore: number;
+  };
+  executionBoundary?: 'live' | 'simulated';
 }
 
 export interface ClusterProgressRecord {
@@ -113,10 +125,21 @@ export interface PromotionIntentRecord {
   diffHash: string;
   baseSha: string;
   expectedTestPath: string;
+  candidateCommitSha?: string;
+  candidateTreeSha?: string;
   verifiedEvidence?: VerifiedClusterEvidence;
 }
 
-export type SurgeonPhase = 'generating' | 'generated' | 'promoting' | 'verified';
+export type SurgeonPhase = 'generating' | 'generated' | 'PENDING_FIX' | 'promoting' | 'verified';
+
+export interface PendingFixRecord {
+  clusterKey: string;
+  code: string;
+  reason: string;
+  feedback: string;
+  attempt: number;
+  recordedAt: string;
+}
 
 export interface ActiveWorktreeRecord {
   worktreePath: string;
@@ -137,6 +160,7 @@ export interface PersistedSurgeonState {
   activeWorktree?: ActiveWorktreeRecord;
   candidateDiffHash?: string;
   promotionIntent?: PromotionIntentRecord;
+  pendingFix?: PendingFixRecord;
   clusters?: Record<string, ClusterProgressRecord>;
 }
 

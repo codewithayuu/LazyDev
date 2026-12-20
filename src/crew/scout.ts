@@ -36,6 +36,8 @@ export interface ScoutPhaseOptions {
   repoPath: string;
   mutate?: string;
   maxShards?: number;
+  orderedTargets?: readonly string[];
+  skippedTargets?: ReadonlySet<string>;
   store?: CheckpointStore;
   logger?: Logger;
   runStrykerFn?: typeof runStryker;
@@ -61,9 +63,12 @@ export async function runScoutPhase(options: ScoutPhaseOptions): Promise<ScoutPh
   }
 
   const discovered = options.mutate === undefined
-    ? await discoverSourceShards(repoPath)
+    ? (options.orderedTargets !== undefined ? [...options.orderedTargets] : await discoverSourceShards(repoPath))
     : [await validateMutateFile(repoPath, options.mutate)];
-  const targets = options.maxShards === undefined ? discovered : discovered.slice(0, options.maxShards);
+  const nonSkipped = options.skippedTargets
+    ? discovered.filter(target => !options.skippedTargets!.has(target))
+    : discovered;
+  const targets = options.maxShards === undefined ? nonSkipped : nonSkipped.slice(0, options.maxShards);
 
   const store = options.store ?? new CheckpointStore();
   const logger = options.logger ?? new Logger();

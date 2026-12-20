@@ -158,6 +158,7 @@ function formatSurgeonPrompt(input: {
     `- Edit ONLY ${input.testPath}. Do NOT modify ${input.sourcePath}, config files, or any other file.`,
     '- Only append a new test(...) block at the end of the existing describe(...) block without modifying, removing, or moving existing tests or setup statements.',
     '- Add minimal, idiomatic Vitest test cases targeting the exact mutants above.',
+    '- When testing time-dependent logic (Date, setTimeout, setInterval, timers), use vi.useFakeTimers() and restore with vi.useRealTimers() to avoid flaky tests.',
     '- Do NOT weaken existing assertions, use .skip/.only, or add suppression comments (eslint-disable, @ts-expect-error, @ts-ignore, vitest-disable, NOSONAR).',
   ];
 

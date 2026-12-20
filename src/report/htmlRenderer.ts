@@ -657,6 +657,7 @@ function renderKpis(data: MorningReportData, env?: NodeJS.ProcessEnv): string {
       <div class="kpi-value">${escapeHtml(formatScoreMetric(kpis.mutationScoreBefore), env)}</div>
       <p class="kpi-note">
         Measured After: <strong>${escapeHtml(formatScoreMetric(kpis.mutationScoreAfter), env)}</strong><br>
+        Measured After (Touched Files): <strong>${escapeHtml(formatScoreMetric(kpis.touchedFilesMeasuredAfter), env)}</strong><br>
         Baseline Killed Fraction: ${escapeHtml(formatScoreMetric(kpis.baselineKilledFraction), env)}
       </p>
     </article>

@@ -8,6 +8,7 @@ import { runNightshiftCrew } from '../src/crew/nightshiftCrew.js';
 import {
   buildMorningReportData,
   loadMorningReportData,
+  loadVerifiedVerificationEvidence,
   parseStructuredLogText,
   type NightshiftCheckpoint,
 } from '../src/report/evidence.js';
@@ -292,7 +293,7 @@ it('persists verified kills, quality evidence, and per-attempt usage in real Ome
   const runWorker: typeof runTirionWorker = async (opts) => {
     const testFile = join(opts.worktree.worktreePath, 'tests', 'alpha.test.ts');
     const existing = await readFile(testFile, 'utf8');
-    await writeFile(testFile, existing + `it("a${opts.attempt}", () => { expect(${opts.attempt}).toBe(${opts.attempt}); });\n`, 'utf8');
+    await writeFile(testFile, existing + `it("a${opts.attempt}", () => { expect(Number("${opts.attempt}")).toBe(${opts.attempt}); });\n`, 'utf8');
     return {
       attempt: opts.attempt,
       sessionId: 'sess_m4a',
@@ -459,4 +460,78 @@ it('handles mixed Stryker statuses, partial missing baseline, legacy verified co
   const attestedCheckpoint = { ...noSimCheckpoint, liveProvenance: true };
   const attestedLive = buildMorningReportData({ checkpoint: attestedCheckpoint });
   expect(attestedLive.header.executionBoundary).toBe('live');
+});
+
+it('loads verified verificationRef artifact, computes touchedFilesMeasuredAfter, and rejects tampered SHA-256/bytes', async () => {
+  const { createHash } = await import('node:crypto');
+  const evidencePath = join(tempRoot, 'verification-evidence.json');
+  const payload = {
+    version: 1,
+    runId: 'r-ev',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    shards: {
+      'src/a.ts': {
+        k1: {
+          shardId: 'src/a.ts',
+          clusterKey: 'k1',
+          diffHash: 'h1',
+          candidateCommitSha: 'a'.repeat(40),
+          candidateTreeSha: 'b'.repeat(40),
+          baseSha: 'c'.repeat(40),
+          branchName: 'nightshift-tmp-a',
+          expectedTestPath: 'tests/a.test.ts',
+          executionBoundary: 'simulated',
+          afterTouchedFileScore: {
+            filePath: 'src/a.ts',
+            total: 10,
+            killed: 8,
+            survived: 1,
+            timeout: 1,
+            noCoverage: 0,
+            compileError: 0,
+            ignored: 0,
+            mutationScore: 90,
+          },
+        },
+      },
+    },
+  };
+  const serialized = JSON.stringify(payload);
+  await writeFile(evidencePath, serialized, 'utf8');
+  const sha256 = createHash('sha256').update(serialized, 'utf8').digest('hex');
+  const bytes = Buffer.byteLength(serialized, 'utf8');
+
+  const cp: NightshiftCheckpoint = {
+    version: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:05:00.000Z',
+    liveProvenance: true,
+    verificationRef: { path: evidencePath, sha256, bytes },
+    shards: {
+      'src/a.ts': {
+        id: 'src/a.ts',
+        state: 'VERIFIED',
+        clusters: [],
+        attempts: 1,
+        commitSha: 'a'.repeat(40),
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:05:00.000Z',
+      },
+    },
+  };
+
+  const loaded = await loadVerifiedVerificationEvidence(cp);
+  expect(loaded?.runId).toBe('r-ev');
+
+  const report = buildMorningReportData({ checkpoint: cp, verificationEvidence: loaded });
+  expect(report.kpis.touchedFilesMeasuredAfter).toEqual({ value: 90, status: 'measured' });
+  expect(report.header.executionBoundary).toBe('mixed');
+
+  await expect(
+    loadVerifiedVerificationEvidence({ ...cp, verificationRef: { path: evidencePath, sha256: '0'.repeat(64), bytes } }),
+  ).rejects.toThrow('SHA-256 mismatch');
+
+  await expect(
+    loadVerifiedVerificationEvidence({ ...cp, verificationRef: { path: evidencePath, sha256, bytes: bytes + 1 } }),
+  ).rejects.toThrow('byte size mismatch');
 });

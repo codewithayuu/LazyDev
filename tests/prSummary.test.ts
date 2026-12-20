@@ -275,7 +275,7 @@ describe('prSummary, --open-draft-pr, and --webhook-url', () => {
     const runWorker: typeof runTirionWorker = async (opts) => {
       const testFile = join(opts.worktree.worktreePath, 'tests/a.test.ts');
       const existing = await readFile(testFile, 'utf8');
-      await writeFile(testFile, existing + 'it("kills", () => expect(2).toBe(2));\n', 'utf8');
+      await writeFile(testFile, existing + 'it("kills", () => expect(Number("2")).toBe(2));\n', 'utf8');
       return {
         attempt: opts.attempt,
         sessionId: 'sess_cli_1',

@@ -133,7 +133,7 @@ async function setupCandidateWorktree(): Promise<{ wt: ShardWorktreeHandle; diff
   handle = await createShardWorktree(repoDir, 'src/math.ts');
   await writeFile(
     join(handle.worktreePath, 'tests', 'math.test.ts'),
-    baseTest + 'it("kills add", () => { expect(1).toBe(1); });\n',
+    baseTest + 'it("kills add", () => { expect(Number("1")).toBe(1); });\n',
     'utf8',
   );
   const diffHash = await computeCandidateDiffHash(handle);

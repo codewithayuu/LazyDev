@@ -41,6 +41,7 @@ export function renderPrSummaryMarkdown(
     `- **Mutants Killed by Nightshift:** ${kpis.mutantsKilledByNightshift}`,
     `- **Measured Score (Before):** ${formatScoreMetric(kpis.mutationScoreBefore)}`,
     `- **Measured Score (After):** ${formatScoreMetric(kpis.mutationScoreAfter)}`,
+    `- **Measured After (Touched Files):** ${formatScoreMetric(kpis.touchedFilesMeasuredAfter)}`,
     `- **Quality Gate:** ${header.overallQualityGate}`,
     '',
   ];

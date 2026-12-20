@@ -143,7 +143,14 @@ describe('handoff CLI and stdio MCP server', () => {
 
     const listResp = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { statePath, reportPath });
     const tools = (listResp?.result as { tools: Array<{ name: string }> }).tools;
-    expect(tools.map(t => t.name)).toEqual(['get_morning_report', 'get_deferred_shard', 'prepare_handoff']);
+    expect(tools.map(t => t.name)).toEqual([
+      'get_morning_report',
+      'get_deferred_shard',
+      'prepare_handoff',
+      'get_autopsy',
+      'resolve_spec_question',
+      'resume_shift',
+    ]);
 
     const reportCall = await handleMcpRequest(
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_morning_report', arguments: {} } },

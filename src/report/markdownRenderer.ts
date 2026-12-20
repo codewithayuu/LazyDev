@@ -130,6 +130,7 @@ function renderKpiSection(data: MorningReportData, env?: NodeJS.ProcessEnv): str
     ['Baseline Killed Fraction', formatScoreMetric(kpis.baselineKilledFraction)],
     ['Measured Score (Before)', formatScoreMetric(kpis.mutationScoreBefore)],
     ['Measured Score (After)', formatScoreMetric(kpis.mutationScoreAfter)],
+    ['Measured After (Touched Files)', formatScoreMetric(kpis.touchedFilesMeasuredAfter)],
     ['Projected Score (After)', renderProjectionValue(data, env)],
     ['Total Cost (USD)', formatCostUsd(cost)],
     ['Cost Completeness', `${cost.status} (${cost.measuredAttempts} measured, ${cost.unknownAttempts} unknown attempts)`],

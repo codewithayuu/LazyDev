@@ -154,6 +154,15 @@ export function buildTirionArgs(options: {
   if (!Number.isSafeInteger(timeoutSec) || timeoutSec < 1) {
     throw new TirionWorkerError('INVALID_ATTEMPT', `timeoutSec must be a positive integer, received ${timeoutSec}`);
   }
+  const testPath = options.context.testPath;
+  if (
+    !testPath ||
+    testPath.startsWith('src/') ||
+    testPath.includes('..') ||
+    !(/^(?:tests\/.+\.(?:test|spec|test-d)\.[cm]?[jt]sx?|.*\/[^/]+\.test\.ts|[^/]+\.test\.ts)$/.test(testPath))
+  ) {
+    throw new TirionWorkerError('PERMISSION_DENIED', `Tirion test write allowlist rejected testPath: ${testPath}`);
+  }
 
   let prompt = options.context.prompt;
   const args: string[] = [

@@ -13,8 +13,12 @@
     "sonar-project.properties",
     ".env.example"
   ],
+  "bin": {
+    "lazydev": "scripts/lazydev.ts"
+  },
   "scripts": {
     "start": "tsx src/cli.ts",
+    "lazydev": "tsx scripts/lazydev.ts",
     "nightshift": "tsx scripts/nightshift.ts",
     "demo:judge": "tsx scripts/demo-judge.ts",
     "handoff": "tsx src/handoff.ts",
@@ -33,7 +37,8 @@
   "dependencies": {
     "@future-agi/omega-core": "^1.4.1",
     "@future-agi/omega-memory": "^1.4.2",
-    "@future-agi/omega-sdk": "^1.4.2"
+    "@future-agi/omega-sdk": "^1.4.2",
+    "fast-check": "^5.0.1"
   },
   "devDependencies": {
     "@sonar/scan": "5.1.0",

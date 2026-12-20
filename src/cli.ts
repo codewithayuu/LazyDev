@@ -6,7 +6,11 @@ import type { GateTestRunner, QualityChecker } from './crew/gatekeeper.js';
 import { runNightshiftCrew } from './crew/nightshiftCrew.js';
 import { runPreflight, type QualityMode } from './crew/preflight.js';
 import { reconcileRecoveryOnStartup } from './git/recovery.js';
-import { buildMorningReportData, hasSimulationMarkers } from './report/evidence.js';
+import {
+  buildMorningReportData,
+  hasSimulationMarkers,
+  loadVerifiedVerificationEvidence,
+} from './report/evidence.js';
 import { runFinalRescanForShift } from './report/finalRescan.js';
 import { writeMorningReportFiles } from './report/morningReport.js';
 import {
@@ -15,6 +19,8 @@ import {
   sendWebhookDigest,
   type ExecGhFn,
 } from './report/prSummary.js';
+import type { RiskQueueArtifactRef, RiskQueueDocument } from './risk/riskQueue.js';
+import type { runContractGuard } from './discovery/contractGuard.js';
 import { runScan } from './scan.js';
 import { parseBudgetUsdMicros } from './state/budget.js';
 import { CheckpointStore } from './state/checkpoint.js';
@@ -69,6 +75,27 @@ export interface CliDeps {
   reportHtmlPath?: string;
   reportPrSummaryPath?: string;
   execGhFn?: ExecGhFn;
+  runId?: string;
+  runsRoot?: string;
+  memoryPath?: string;
+  caughtCheatsPath?: string;
+  enableRiskQueue?: boolean;
+  riskQueue?: RiskQueueDocument;
+  riskQueueRef?: RiskQueueArtifactRef;
+  riskQueuePath?: string;
+  enableDiscovery?: boolean;
+  specQuestionsPath?: string;
+  skippedPath?: string;
+  classifiedEvidencePath?: string;
+  contractGuardFn?: typeof runContractGuard;
+  enableHoldoutSplit?: boolean;
+  enableHistoricalReplay?: boolean;
+  historicalReplayPath?: string;
+  runReplayVitest?: import('./challenger/historicalReplay.js').ReplayVitestRunner;
+  enableCandidateVerification?: boolean;
+  verificationEvidencePath?: string;
+  runVerificationVitest?: import('./verification/verifyCandidate.js').VerificationVitestRunner;
+  runSonarEuFn?: (input: import('./verification/verifyCandidate.js').SonarVerificationInput) => Promise<import('./verification/verifyCandidate.js').SonarCandidateEvidence>;
 }
 
 const VALUE_FLAGS = new Set([
@@ -432,6 +459,42 @@ async function runSingleRepoCli(
           runQualityCheck: deps.runQualityCheck ?? preflight.qualityChecker,
           workerEnv: sourceEnv,
           executeGatekeeper: true,
+          ...(deps.runId ? { runId: deps.runId } : {}),
+          ...(deps.runsRoot ? { runsRoot: deps.runsRoot } : {}),
+          ...(deps.memoryPath ? { memoryPath: deps.memoryPath } : {}),
+          ...(deps.caughtCheatsPath ? { caughtCheatsPath: deps.caughtCheatsPath } : {}),
+          ...(deps.enableRiskQueue ? { enableRiskQueue: deps.enableRiskQueue } : {}),
+          ...(deps.riskQueue ? { riskQueue: deps.riskQueue } : {}),
+          ...(deps.riskQueueRef ? { riskQueueRef: deps.riskQueueRef } : {}),
+          ...(deps.riskQueuePath ? { riskQueuePath: deps.riskQueuePath } : {}),
+          ...(deps.enableDiscovery ? { enableDiscovery: deps.enableDiscovery } : {}),
+          ...(deps.specQuestionsPath ? { specQuestionsPath: deps.specQuestionsPath } : {}),
+          ...(deps.skippedPath ? { skippedPath: deps.skippedPath } : {}),
+          ...(deps.classifiedEvidencePath ? { classifiedEvidencePath: deps.classifiedEvidencePath } : {}),
+          ...(deps.contractGuardFn ? { contractGuardFn: deps.contractGuardFn } : {}),
+          ...(deps.enableHoldoutSplit ? { enableHoldoutSplit: deps.enableHoldoutSplit } : {}),
+          ...(deps.enableHistoricalReplay ? { enableHistoricalReplay: deps.enableHistoricalReplay } : {}),
+          ...(deps.historicalReplayPath ? { historicalReplayPath: deps.historicalReplayPath } : {}),
+          ...(deps.runReplayVitest ? { runReplayVitest: deps.runReplayVitest } : {}),
+          ...(deps.enableCandidateVerification ? { enableCandidateVerification: deps.enableCandidateVerification } : {}),
+          ...(deps.verificationEvidencePath ? { verificationEvidencePath: deps.verificationEvidencePath } : {}),
+          ...(args.qualityMode ? { qualityMode: args.qualityMode } : {}),
+          ...(args.qualityMode === 'sonar-eu' && args.targetProjectKey && args.organization && args.branchName && args.referenceBranch
+            ? {
+                sonarConfig: {
+                  targetProjectKey: args.targetProjectKey,
+                  organization: args.organization,
+                  branchName: args.branchName,
+                  referenceBranch: args.referenceBranch,
+                  ...(deps.scannerCommand ? { scannerCommand: deps.scannerCommand } : {}),
+                  ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
+                  env: sourceEnv,
+                },
+              }
+            : {}),
+          ...(deps.runVerificationVitest ? { runVerificationVitest: deps.runVerificationVitest } : {}),
+          ...(deps.runSonarEuFn ? { runSonarEuFn: deps.runSonarEuFn } : {}),
+          ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
           ...(!args.quiet ? { onProgress: (line: string) => resolvedIo.stdout.write(`${line}\n`) } : {}),
         });
         let generated: { markdownPath: string; htmlPath: string; prSummaryPath?: string; data: ReturnType<typeof buildMorningReportData> } | undefined;
@@ -458,7 +521,10 @@ async function runSingleRepoCli(
             deps.runWorker ||
             deps.tirionRunner ||
             deps.runTests ||
-            deps.runQualityCheck,
+            deps.runQualityCheck ||
+            deps.runVerificationVitest ||
+            deps.runSonarEuFn ||
+            deps.runReplayVitest,
           );
           if (!isSimulatedDeps) {
             const currentCp = await store.load();
@@ -496,7 +562,13 @@ async function runSingleRepoCli(
       resolvedIo.stderr.write(`Budget stop: ${redactSecrets(crewResult.budgetStopped[0]!.reason, sourceEnv)}\n`);
     }
     if (reportResult) {
+      const touchedAfter = reportResult.data.kpis.touchedFilesMeasuredAfter;
+      const touchedAfterText = touchedAfter.value !== null
+        ? `${touchedAfter.value.toFixed(2)}% (${touchedAfter.status})`
+        : touchedAfter.status;
       resolvedIo.stdout.write(
+        `Execution Boundary: ${reportResult.data.header.executionBoundary} (${redactSecrets(reportResult.data.header.executionBoundaryDetail, sourceEnv)})\n` +
+        `Measured After (touched files): ${touchedAfterText}\n` +
         `Morning report (Markdown): ${reportResult.markdownPath}\n` +
         `Morning report (HTML): ${reportResult.htmlPath}\n` +
         (reportResult.prSummaryPath ? `PR summary (Markdown): ${reportResult.prSummaryPath}\n` : ''),
@@ -576,9 +648,11 @@ async function generateValidatedReport(options: {
     );
   }
   const rawLogText = await readLogTextSafe(options.logger.path);
+  const verificationEvidence = await loadVerifiedVerificationEvidence(checkpoint);
   const data = buildMorningReportData({
     checkpoint,
     rawLogText,
+    verificationEvidence,
     repoPath: checkpoint.repoPath ?? options.expectedRepoPath ?? process.cwd(),
     env: options.env,
   });
