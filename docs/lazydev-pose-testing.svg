@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150" width="220" height="150" role="img" aria-labelledby="ts-title ts-desc">
+  <title id="ts-title">Reviewing passing tests</title>
+  <desc id="ts-desc">Same tousled-hair developer in a mint hoodie smiling while inspecting a checklist of passing tests with green checkmarks.</desc>
+
+  <!-- Cream sticker backing -->
+  <g fill="#FFF8F3" stroke="#FFF8F3" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z"/>
+    <path d="M 50 124 C 48 98, 62 80, 88 80 C 110 80, 122 94, 126 124 Z"/>
+    <path d="M 62 56 C 58 40, 70 26, 88 26 C 104 26, 118 38, 116 56 C 116 80, 102 90, 88 90 C 74 90, 64 80, 62 56 Z"/>
+    <path d="M 86 27 Q 92 18 99 26"/>
+    <path d="M 126 68 Q 152 65 178 68 Q 180 96 178 124 Q 152 126 126 124 Q 124 96 126 68 Z"/>
+  </g>
+
+  <ellipse cx="110" cy="134" rx="76" ry="5" fill="#1F1D24" opacity="0.14"/>
+
+  <!-- Desk -->
+  <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z" fill="#D8F3DC" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Character -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Mint hoodie -->
+    <path d="M 50 124 C 48 98, 62 80, 88 80 C 110 80, 122 94, 126 124 Z" fill="#D8F3DC"/>
+    <path d="M 56 120 C 56 102, 66 90, 80 88" fill="none" stroke="#95D5B2" stroke-width="3.5"/>
+
+    <!-- Head -->
+    <path d="M 64 58 C 64 34, 112 34, 114 58 C 116 80, 102 90, 88 90 C 74 90, 64 80, 64 58 Z" fill="#FFD9CE"/>
+    <ellipse cx="74" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <ellipse cx="104" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <!-- Happy curved eyes & grin -->
+    <path d="M 76 64 Q 81 59 86 64" fill="none" stroke-width="2.4"/>
+    <path d="M 96 64 Q 101 59 106 64" fill="none" stroke-width="2.4"/>
+    <path d="M 85 72 Q 91 78 97 72" fill="none" stroke-width="2.2"/>
+
+    <!-- Tousled hair -->
+    <path d="M 62 56 C 58 40, 70 26, 88 26 C 104 26, 118 38, 116 56 C 110 44, 100 42, 91 48 C 82 42, 70 44, 62 56 Z" fill="#2C2638"/>
+    <path d="M 86 27 Q 92 18 99 26" fill="none" stroke="#2C2638" stroke-width="2.8"/>
+    <path d="M 74 36 Q 86 31 98 35" fill="none" stroke="#6E6385" stroke-width="2"/>
+  </g>
+
+  <!-- Passing test checklist card -->
+  <g stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 126 68 Q 152 65 178 68 Q 180 96 178 124 Q 152 126 126 124 Q 124 96 126 68 Z" fill="#FFFDF2"/>
+    <!-- Checkmarks -->
+    <path d="M 134 83 L 138 87 L 145 78" fill="none" stroke="#2D6A4F" stroke-width="2.6"/>
+    <path d="M 151 83 L 170 83" fill="none" stroke-width="2.2"/>
+    <path d="M 134 98 L 138 102 L 145 93" fill="none" stroke="#2D6A4F" stroke-width="2.6"/>
+    <path d="M 151 98 L 168 98" fill="none" stroke-width="2.2"/>
+    <path d="M 134 113 L 138 117 L 145 108" fill="none" stroke="#2D6A4F" stroke-width="2.6"/>
+    <path d="M 151 113 L 166 113" fill="none" stroke-width="2.2"/>
+  </g>
+</svg>

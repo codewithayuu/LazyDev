@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150" width="220" height="150" role="img" aria-labelledby="qs-title qs-desc">
+  <title id="qs-title">Starting a LazyDev shift</title>
+  <desc id="qs-desc">Same tousled-hair developer in a mint hoodie sitting up and opening a laptop with a yellow spark.</desc>
+
+  <!-- Cream sticker backing -->
+  <g fill="#FFF8F3" stroke="#FFF8F3" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z"/>
+    <path d="M 54 124 C 52 98, 66 80, 92 80 C 114 80, 128 94, 132 124 Z"/>
+    <path d="M 66 56 C 62 40, 74 26, 92 26 C 108 26, 122 38, 120 56 C 120 80, 106 90, 92 90 C 78 90, 68 80, 66 56 Z"/>
+    <path d="M 90 27 Q 96 18 103 26"/>
+    <path d="M 134 121 L 144 82 Q 165 79 184 82 L 173 121 Z"/>
+    <path d="M 164 42 L 156 56 L 164 56 L 158 70 L 172 52 L 164 52 Z"/>
+  </g>
+
+  <ellipse cx="110" cy="134" rx="76" ry="5" fill="#1F1D24" opacity="0.14"/>
+
+  <!-- Desk -->
+  <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z" fill="#FFF0B8" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Character sitting up -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Mint hoodie -->
+    <path d="M 54 124 C 52 98, 66 80, 92 80 C 114 80, 128 94, 132 124 Z" fill="#D8F3DC"/>
+    <path d="M 60 120 C 60 102, 70 90, 84 88" fill="none" stroke="#95D5B2" stroke-width="3.5"/>
+
+    <!-- Head -->
+    <path d="M 68 58 C 68 34, 116 34, 118 58 C 120 80, 106 90, 92 90 C 78 90, 68 80, 68 58 Z" fill="#FFD9CE"/>
+    <!-- Rosy cheeks -->
+    <ellipse cx="78" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <ellipse cx="108" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <!-- Bright awake eyes & smile -->
+    <circle cx="84" cy="64" r="2.3" fill="#1F1D24" stroke="none"/>
+    <circle cx="103" cy="64" r="2.3" fill="#1F1D24" stroke="none"/>
+    <path d="M 89 72 Q 94 77 99 72" fill="none" stroke-width="2.2"/>
+
+    <!-- Tousled hair -->
+    <path d="M 66 56 C 62 40, 74 26, 92 26 C 108 26, 122 38, 120 56 C 114 44, 104 42, 95 48 C 86 42, 74 44, 66 56 Z" fill="#2C2638"/>
+    <path d="M 90 27 Q 96 18 103 26" fill="none" stroke="#2C2638" stroke-width="2.8"/>
+    <path d="M 78 36 Q 90 31 102 35" fill="none" stroke="#6E6385" stroke-width="2"/>
+
+    <!-- Arm reaching to open laptop -->
+    <path d="M 102 96 C 116 96, 126 102, 134 110" fill="none" stroke="#D8F3DC" stroke-width="11"/>
+    <path d="M 102 96 C 116 96, 126 102, 134 110" fill="none" stroke="#1F1D24" stroke-width="2.8"/>
+    <circle cx="136" cy="111" r="5" fill="#FFD9CE"/>
+  </g>
+
+  <!-- Open laptop -->
+  <g stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 134 121 L 144 82 Q 165 79 184 82 L 173 121 Z" fill="#EAE2F8"/>
+    <path d="M 148 94 L 168 94 M 146 102 L 164 102 M 144 110 L 158 110" fill="none" stroke-width="2"/>
+    <path d="M 122 124 L 174 124 L 172 120 L 126 120 Z" fill="#C3B1E1"/>
+  </g>
+
+  <!-- Spark / bolt -->
+  <path d="M 164 42 L 156 56 L 164 56 L 158 70 L 172 52 L 164 52 Z" fill="#FFF0B8" stroke="#1F1D24" stroke-width="2.2" stroke-linejoin="round"/>
+</svg>

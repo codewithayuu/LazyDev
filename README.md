@@ -1,10 +1,50 @@
-# LazyDev
+<div align="center" style="text-align: center;">
 
-LazyDev closes **mutation-testing survivor gaps** overnight without touching `main`: it discovers surviving Stryker mutants, filters provably equivalent mutants, generates focused Vitest cases in an isolated Git worktree, verifies kills with scoped Stryker and quality gates, and promotes passing test-only commits to `nightshift/mutants-killed`.
+<p align="center">
+  <a href="docs/lazydev-mascot-header.svg" title="lazy dev">
+    <img src="docs/lazydev-mascot-header.svg" alt="lazy dev — sleeping mini developer mascot at a desk with a laptop" width="390">
+  </a>
+</p>
 
-For example, in Radashi's [`src/array/alphabetical.ts`](../radashi/src/array/alphabetical.ts), a unit test suite can pass at 100% line coverage while leaving a `MethodExpression` survivor (`array.slice().sort(...)` mutated to `array.sort(...)`, mutating the caller's array in place) alongside a provably equivalent `StringLiteral` mutant (`direction = 'asc'` -> `""`). LazyDev isolates and kills the real survivor while excluding the equivalent mutant with an explicit AST reason.
+<p>
+  <b>LazyDev closes mutation-testing gaps overnight without touching main.</b>
+  <br>
+  It finds surviving Stryker mutants, writes focused Vitest cases in isolated Git worktrees, and promotes verified test-only commits.
+</p>
 
-## Three-Command Quickstart (Crash-Recovery Demo)
+<h3>
+  <a href="#quick-start">Quick Start</a>
+  <span> · </span>
+  <a href="docs/cli-and-workflows.md">CLI &amp; Workflows</a>
+  <span> · </span>
+  <a href="ARCHITECTURE.md">Architecture</a>
+  <span> · </span>
+  <a href="#safety-and-recovery">Safety</a>
+  <span> · </span>
+  <a href="#testing">Testing</a>
+</h3>
+
+<p>Safe local demo <code>npm ci &amp;&amp; npm run test:pull-the-plug</code></p>
+
+[![Node >=22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933?logo=node.js&logoColor=white)](#requirements)
+[![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![SonarCloud](https://img.shields.io/badge/SonarCloud-4E9BCD?logo=sonarcloud&logoColor=white)](https://sonarcloud.io/project/overview?id=codewithayuu_stryker-nightshift)
+
+</div>
+
+<table>
+  <tr>
+    <td width="33%"><a href="#how-it-works" title="Discover a missed bug"><img src="docs/panel-1-discover-bug.svg" alt="Discover a missed bug where slice().sort() mutates to sort() and mutates caller input"></a></td>
+    <td width="33%"><a href="#testing" title="Verify a regression test"><img src="docs/panel-2-verify-test.svg" alt="Verify a regression test with Vitest, scoped Stryker, and quality gate in an isolated worktree"></a></td>
+    <td width="33%"><a href="docs/cli-and-workflows.md#reports-and-offline-regeneration" title="Review morning report"><img src="docs/panel-3-morning-report.svg" alt="Review morning report summarizing verified commits, skipped equivalent mutants, and deferred shards with main untouched"></a></td>
+  </tr>
+</table>
+
+## <img src="docs/icon-quickstart.svg" width="28" height="28" alt="" align="absmiddle"> Quick Start
+
+<img src="docs/lazydev-pose-quickstart.svg" alt="Developer opening a laptop to start a LazyDev shift" width="250" align="right">
+
+Run the disposable 3-shard crash-recovery demo locally without touching any target repository or spending API credits.
 
 ```bash
 git clone https://github.com/codewithayuu/LazyDev.git
@@ -12,216 +52,84 @@ cd LazyDev
 npm ci && npm run test:pull-the-plug
 ```
 
-This runs a disposable 3-shard crash-recovery exercise: it kills the shift with `SIGKILL` mid-patching, restarts in a fresh Node process, skips already-verified shards, resumes the interrupted shard, and generates `morning-report.md` and `morning-report.html`.
+This exercise kills the shift mid-patching with `SIGKILL`, restarts in a fresh Node process, skips already-verified shards, resumes the interrupted shard, and writes `morning-report.md` and `morning-report.html`. It uses real Git worktrees, real `flock` execution locks, real durable checkpoints, and real startup recovery alongside simulated Stryker, Tirion, `pnpm test`, and quality-gate boundaries.
 
-> **Simulated vs. Real Boundaries:** `npm run test:pull-the-plug` uses real Git worktrees, real `flock` execution locks, real durable checkpoints, and real startup recovery, paired with **simulated** Stryker, Tirion, `pnpm test`, and quality-gate boundaries (labeled `Simulated Run` in reports).
+For running real shifts, dry-run preflights, Draft PR delivery, and the MCP server, see [CLI and Workflows](docs/cli-and-workflows.md).
 
-## Linux Requirements
+## <img src="docs/icon-how-it-works.svg" width="28" height="28" alt="" align="absmiddle"> How It Works
 
-- **OS:** Linux (uses `flock` for crash-released OS execution locks)
-- **Node.js:** >= 22 (ESM + TypeScript via `tsx`)
-- **Git:** CLI with `worktree` support
-- **Target repo tools (for real `--shift`):** `pnpm`, `@stryker-mutator/core` / `@stryker-mutator/vitest-runner` installed in the target repo, and `tirion` on `PATH`
-- **Quality gate (for real `--shift`):** `SONAR_TOKEN` + SonarQube Cloud EU config (uses bundled `@sonar/scan` or `NIGHTSHIFT_SONAR_SCANNER_BIN`), or an external checker via `--quality-cmd` and `--target-project`
+<p align="center">
+  <a href="docs/lazydev-architecture.svg" title="LazyDev Architecture Diagram">
+    <img src="docs/lazydev-architecture.svg" alt="LazyDev architecture diagram: Risk Queue, Scout and Discovery with Stryker, Dev versus Sealed Holdout split bypassing the test-only Tirion Surgeon worktree, Gatekeeper anti-cheat and Vitest/Stryker/Sonar verification, guarded promotion to nightshift/mutants-killed with morning report and optional Draft PR, and the Omega checkpoint and crash-recovery rail." width="100%">
+  </a>
+</p>
 
-## Architecture & Crash Recovery
+A test suite can hit 100% line coverage and still miss real bugs. In Radashi's [`src/array/alphabetical.ts`](https://github.com/radashi-org/radashi/blob/main/src/array/alphabetical.ts), a passing suite can leave a `MethodExpression` survivor where `array.slice().sort(...)` mutates to `array.sort(...)`, changing the caller's array in place, alongside a provably equivalent `StringLiteral` mutant (`direction = 'asc'` to `""`). LazyDev isolates and kills the real survivor while excluding the equivalent mutant with an explicit AST reason.
 
-```mermaid
-flowchart TD
-    CLI["CLI (lazydev start / --shift)"] --> Locks["Execution Locks (flock) & Startup Reconciler (src/git/recovery.ts)"]
-    Locks --> Scout["1. Scout (Stryker Scan & Mutant Fingerprint)"]
-    Scout --> Triage["2. Triage (AST Equivalent-Mutant Filter & Cluster Rank)"]
-    Triage --> Surgeon["3. Surgeon (Headless Tirion in Isolated Git Worktree)"]
-    Surgeon --> Gatekeeper["4. Gatekeeper (Vitest + Scoped Stryker + Sonar / Quality Gate)"]
-    Gatekeeper -->|Verified Test-Only Patch| Branch["nightshift/mutants-killed Branch"]
-    Gatekeeper -->|Report & Handover| Report["Honest Morning Report (runs/morning-report.md + runs/morning-report.html)"]
-```
+1. **Scout** scans TypeScript shards with Stryker and fingerprints surviving mutants.
+2. **Triage** filters provably equivalent mutants using conservative TypeScript AST checks and ranks clusters by risk.
+3. **Surgeon** runs headless Tirion inside an isolated Git worktree to generate a focused Vitest regression test.
+4. **Gatekeeper** runs anti-cheat checks, `pnpm test`, scoped Stryker kill verification, and the configured quality gate before guarded promotion (`git update-ref`) of test-only commits to `nightshift/mutants-killed`.
 
-1. **Omega Crew:** `Scout` (Stryker baseline scan + full-file mutant fingerprint) -> `Triage` (conservative TypeScript AST equivalent-mutant prefilter + cluster ranking) -> `Surgeon` (isolated worktree test generation via Tirion) -> `Gatekeeper` (`pnpm test`, scoped Stryker kill verification, quality gate, and test-only cherry-pick promotion to `nightshift/mutants-killed`).
-2. **Locks & Checkpoints:** Execution locks (`flock`) bind both the run workspace and target repository. Every phase persists atomically to `.omega/nightshift-state.json`.
-3. **Startup Recovery:** On restart after `SIGINT`/`SIGTERM`/`SIGKILL`, `reconcileRecoveryOnStartup` inspects interrupted `PATCHING` shards, cleans up or resumes owned worktrees, skips terminal shards without re-scanning or re-generating, and records the recovery timeline in `runs/night-shift.log`.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full shard state machine and module layout.
 
-## 3-Minute Demo Walkthrough
+## <img src="docs/icon-requirements.svg" width="28" height="28" alt="" align="absmiddle"> Requirements
 
-All three steps below run locally against verified, reproducible harnesses without modifying `radashi/main` or requiring paid model calls:
+| Requirement | Purpose |
+| --- | --- |
+| **Linux** | Provides `flock` for crash-released OS execution locks |
+| **Node.js >= 22.18** | Runs ESM and TypeScript workflows via `tsx` |
+| **Git** | Creates and prunes isolated `.nightshift-worktrees/` |
+| **Target repo tools** | Requires `pnpm`, `@stryker-mutator/core` / `@stryker-mutator/vitest-runner`, and `tirion` on `PATH` for real shifts |
+| **Quality gate** | Uses `SONAR_TOKEN` with SonarQube Cloud EU (`@sonar/scan`) or an external executable via `--quality-cmd` |
 
-1. **Inspect the passing-suite boundary gap:** In `../radashi/src/array/alphabetical.ts`, a passing Vitest suite leaves a `MethodExpression` survivor on line 15 (`array.slice().sort(...)` mutated to `array.sort(...)`, mutating the caller's array in place) alongside an equivalent `StringLiteral` mutant on line 11 (`direction = 'asc'` -> `""`).
-2. **Run the isolated mutant kill proof:**
-   ```bash
-   NIGHTSHIFT_RADASHI_E2E_REPORT_DIR=/tmp/nightshift-radashi-proof node scripts/test-radashi-e2e.mjs
-   ```
-   Confirms `10/12` -> `11/12` killed (`83.33%` -> `91.67%`) with a test-only diff in `tests/array/alphabetical.test.ts` and `main` untouched.
-3. **Trigger a real `SIGKILL` crash & restart without repeated work:**
-   ```bash
-   npm run test:pull-the-plug
-   ```
-   Kills the worker mid-patching with `SIGKILL`, restarts in a fresh Node process, skips already-verified shards, and writes `morning-report.md` and `morning-report.html`.
+## <img src="docs/icon-safety.svg" width="28" height="28" alt="" align="absmiddle"> Safety and Recovery
 
-## Opt-In Radashi Integration Proof
+- **Main stays untouched** because all generation runs in isolated Git worktrees and verified test-only commits land on `nightshift/mutants-killed`.
+- **Crash-safe checkpoints** flush every state transition atomically to `.omega/nightshift-state.json`, guarded by `flock` locks on both the run workspace and target repo.
+- **Zero repeated work on restart** because `reconcileRecoveryOnStartup` in `src/git/recovery.ts` cleans interrupted `PATCHING` worktrees, skips terminal shards, and records the recovery timeline in `runs/night-shift.log`.
+- **No auto-merge or force-push** when opt-in Draft PR delivery (`--open-draft-pr`) is enabled, and diverged remote branches fail closed.
+- **Budget guardrails** enforce `--budget-usd` as a post-call estimate cutoff before every new generation or retry, though it is not a provider-side hard cap.
 
-To exercise real Omega, real Git worktrees, real `pnpm test`, and real Stryker `10.1.1` against a disposable copy of sibling `../radashi` (`src/array/alphabetical.ts`), using a simulated worker fixture and fake quality checker:
+## <img src="docs/icon-testing.svg" width="28" height="28" alt="" align="absmiddle"> Testing
+
+<img src="docs/lazydev-pose-testing.svg" alt="Developer smiling while reviewing a checklist of passing tests" width="250" align="right">
+
+Run the full unit and integration suite, typecheck, and release scaffold guard locally.
 
 ```bash
+npm test
+npm run typecheck
+npm run check:scaffold
+```
+
+You can also run the crash-recovery exercise or the opt-in Radashi integration proof against a disposable copy of sibling `../radashi`.
+
+```bash
+npm run test:pull-the-plug
 NIGHTSHIFT_RADASHI_E2E_REPORT_DIR=/tmp/nightshift-radashi-proof node scripts/test-radashi-e2e.mjs
 ```
 
-- **Observed measurement:** Baseline `10/12` killed (`83.33%` measured) -> `11/12` killed (`91.67%` measured after opt-in full-scope rescan ingestion bound to promoted commit `tests/array/alphabetical.test.ts`), with `1` equivalent mutant (`StringLiteral` `'asc'` -> `""`) explicitly excluded and `main` left clean.
-- **Limitations:** Uses a deterministic test-only worker fixture and fake quality checker (labeled `Simulated Run`); final full-scope rescan ingestion is opt-in and does not run automatically during default `--shift`.
+## <img src="docs/icon-docs.svg" width="28" height="28" alt="" align="absmiddle"> Documentation and Guides
 
-## Running Real Shifts (`lazydev start` / legacy `npm run nightshift`)
+<img src="docs/lazydev-pose-morning.svg" alt="Developer holding a warm coffee mug and morning report" width="250" align="right">
 
-`npm run lazydev -- start` (or `lazydev start`) is the primary risk-prioritized shift runner. The legacy `npm run nightshift` foreground wrapper around `src/cli.ts --shift` also remains supported. Each fresh launch creates an isolated run directory under `.omega/nightshift-runs/<runId>/` (keeping the orchestrator and target working trees clean) and writes sanitized `run-metadata.json`.
+- [CLI and Workflows](docs/cli-and-workflows.md) covers `.env` setup, `--dry-run` preflight, `lazydev start`, `--resume`, offline report regeneration, M6 autopsy and Draft PR delivery, orchestrator Sonar checks, and the 6-tool stdio MCP server (`npm run mcp`).
+- [ARCHITECTURE.md](ARCHITECTURE.md) documents the Omega crew pipeline, repository layout, and shard state machine.
 
-### 1. Environment Loading
+<br clear="right">
 
-Create `.env` only if it does not already exist (never overwrite an existing `.env` or commit secrets), uncomment only the keys you need, and export them into your shell:
+<details>
+<summary>MIT Licensed</summary>
 
-```bash
-[ -e .env ] || cp .env.example .env
-set -a && . ./.env && set +a
-```
+LazyDev is released under the [MIT License](LICENSE).
 
-If Tirion already has local auth/config, provider API keys in `.env` are optional. Leave unused `NIGHTSHIFT_*` variables commented out or unset so empty strings do not override CLI defaults.
+</details>
 
-### 2. Safe Dry-Run / Preflight
+<details>
+<summary>AI Tools and Development Disclosure</summary>
 
-Validate target repo, `pnpm`, `tirion`, quality configuration, and budget without creating run directories, scanning, or making paid model calls:
+- **Tirion** is used as the primary coding and development agent during project development and as the runtime `Surgeon` worker generating targeted Vitest tests inside isolated Git worktrees.
+- **Supporting tooling** includes Future AGI Omega (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory`), StrykerJS, and SonarQube Cloud.
 
-```bash
-npm run lazydev -- start --dry-run \
-  --repo /path/to/target-repo \
-  --quality sonar-eu \
-  --target-project my-target-key \
-  --sonar-org my-org \
-  --sonar-branch nightshift/gatekeeper \
-  --sonar-ref main \
-  --budget-usd 2.50
-```
-
-Or using an external quality executable (`--target-project` is required and must differ from `stryker-nightshift`):
-
-```bash
-npm run lazydev -- start --dry-run \
-  --repo /path/to/target-repo \
-  --quality external \
-  --target-project my-target-key \
-  --quality-cmd /path/to/checker \
-  --budget-usd 2.50
-```
-
-### 3. Unattended Launch & Explicit Resume
-
-Remove `--dry-run` to run the shift in the foreground:
-
-```bash
-npm run lazydev -- start \
-  --repo /path/to/target-repo \
-  --quality sonar-eu \
-  --target-project my-target-key \
-  --sonar-org my-org \
-  --sonar-branch nightshift/gatekeeper \
-  --sonar-ref main \
-  --max-shards 5 \
-  --budget-usd 2.50 \
-  --run-id nightly-2026-12-17
-```
-
-To resume an interrupted run without resetting checkpoints or cumulative budget:
-
-```bash
-npm run lazydev -- start --resume nightly-2026-12-17 --repo /path/to/target-repo --quality sonar-eu
-```
-
-`--resume` inherits and enforces matching `--repo`, `--quality`, `--max-shards`, and `--budget-usd` from `run-metadata.json`, rejecting configuration mismatches before any paid work.
-
-> **Budget Caveat:** `--budget-usd` is a **post-call estimate cutoff** enforced before every new generation or retry (including crash recovery) using recorded attempt usage. It is not a provider-side hard cap.
-
-### 4. Clean Branch Review
-
-LazyDev never pushes or modifies `main`. Review promoted test-only commits in the target repository before merging:
-
-```bash
-git -C /path/to/target-repo log --stat main..nightshift/mutants-killed
-```
-
-## Reports & Offline Regeneration
-
-- **Direct CLI (`npm start -- --shift`):** Writes `.omega/nightshift-state.json`, `runs/night-shift.log`, `runs/morning-report.md`, and `runs/morning-report.html` in the current working directory.
-- **Launcher (`npm run nightshift`):** Writes all artifacts inside `.omega/nightshift-runs/<runId>/` (`runs/morning-report.md`, `runs/morning-report.html`, `runs/night-shift.log`, `.omega/nightshift-state.json`, and `run-metadata.json`).
-
-To regenerate reports offline from an isolated run directory (without `npm --prefix`, which resets `cwd` to the project root, and without target mutations, scans, model calls, or uploads):
-
-```bash
-PROJECT_ROOT="$(pwd)"
-RUN_ID="nightly-2026-12-17"
-(cd ".omega/nightshift-runs/$RUN_ID" && "$PROJECT_ROOT/node_modules/.bin/tsx" "$PROJECT_ROOT/src/cli.ts" --report --repo /path/to/target-repo)
-```
-
-## Orchestrator vs. Target Sonar
-
-- **Target repo quality gate:** Configured per shift via `--quality sonar-eu` (`--target-project`, `--sonar-org`, `--sonar-branch`, `--sonar-ref`) or `--quality external` (`--target-project`, `--quality-cmd`).
-- **Orchestrator repo (`LazyDev`, SonarCloud key `codewithayuu_stryker-nightshift`) own Sonar:** Read-only offline readiness check via `npm run sonar:check`, and opt-in analysis via `npm run sonar:analyze` (requires `SONAR_TOKEN` and `NIGHTSHIFT_ALLOW_SONAR_UPLOAD=1`; never used as the target gate).
-
-## LazyDev Runner, M6 Delivery & MCP Usage
-
-### LazyDev Start & Resume (`npm run lazydev`)
-
-`npm run lazydev -- start` (or `lazydev start`) runs the risk-prioritized shift pipeline while preserving all `nightshift` flags (`--repo`, `--repos`, `--mutate`, `--max-shards`, `--budget-usd`, `--quality`, `--runs-root`, `--run-id`, `--resume`, `--dry-run`, `--final-rescan` / `--no-final-rescan`):
-
-```bash
-npm run lazydev -- start \
-  --repo /path/to/target-repo \
-  --quality external \
-  --target-project my-target-key \
-  --quality-cmd /path/to/checker \
-  --workers 2 \
-  --run-id lazydev-2026-12-20
-```
-
-- **Queue-only inspection:** Add `--queue-only` to build `runs/<runId>/queue.json` using SonarCloud EU metrics (with `--sonar-timeout-ms <ms>`), local complexity metrics, and `@future-agi/omega-memory` (`--memory-path <path>`), then exit without running the crew.
-- **Crash-safe resume:** `npm run lazydev -- start --resume <runId> --repo /path/to/target-repo --quality <mode>` verifies `repoPath` and `queueRef` SHA-256 integrity, skips already-verified shards, reuses valid cached `autopsyRef` / `draftPrRef` artifacts, and never duplicates Draft PRs.
-
-### M6 Autopsy & Draft PR Delivery
-
-After a non-dry-run shift completes, LazyDev writes `runs/<runId>/night-shift-autopsy.html` atomically (receipt KPIs, timeline SVG with SIGKILL/cheat/tombstone pins, redline details, and expandable evidence) and records `autopsyRef` in `nightshift-state.json`.
-
-Opt-in Draft PR delivery uses `@octokit/rest` (requiring `GITHUB_TOKEN` or `GH_TOKEN` unless an `octokit` client is injected in tests):
-
-```bash
-npm run lazydev -- start \
-  --repo /path/to/target-repo \
-  --quality external \
-  --quality-cmd /path/to/checker \
-  --open-draft-pr \
-  --github-owner my-org \
-  --github-repo my-repo \
-  --feature-branch nightshift/mutants-killed \
-  --publish-feature-branch \
-  --evidence-base-url https://ci.example.com/artifacts
-```
-
-- **Safety & Verification:** Never writes to `main`/`master`, never auto-merges, and never updates or labels an existing non-draft (`draft: false`) or wrong-base PR as a draft. Requires matching owner, `base`, `draft: true`, and verified `head.sha` in Octokit responses.
-- **Remote Publish Opt-In:** Without `--publish-feature-branch`, the configured remote (`origin`) must already point to the exact verified local `headSha`. With `--publish-feature-branch`, LazyDev verifies the remote URL matches `<owner>/<repo>` and performs a non-force fast-forward push of the exact verified SHA only.
-- **Idempotence & Evidence Links:** `runs/<runId>/draft-pr.json` records `bodySha256` and `headSha`. Re-runs skip duplicate API calls when unchanged and update the existing Draft PR if evidence or `headSha` changed. PR bodies include Markdown links to `runs/<runId>/` artifacts (prefixed by `--evidence-base-url` / `NIGHTSHIFT_EVIDENCE_BASE_URL` when set).
-
-### MCP Server (`npm run mcp`)
-
-Start the stdio MCP server with `npm run mcp` to expose 6 read/workflow tools confined to the configured `runsRoot` (all outputs secret-redacted; blind holdout tests are never leaked):
-
-- `get_morning_report`: Returns the latest Markdown morning report or checkpoint summary.
-- `get_deferred_shard`: Returns persisted state, attempts, and failure details for a `shardId`.
-- `prepare_handoff`: Returns a structured Tirion handoff brief and CLI command for a `shardId`.
-- `get_autopsy`: Returns the structured M6 autopsy summary, caught cheats, and holdout scores for a `runId`.
-- `resolve_spec_question`: Records a human decision for a `questionId` in `spec_questions.json` and Omega Memory, clearing resolved tombstones.
-- `resume_shift`: Returns a safe shell-escaped CLI `--resume` command and prewarmed context for a `runId`.
-
-### Limitations
-
-- **Live GitHub & Sonar credentials:** Live Draft PR delivery requires `GITHUB_TOKEN`/`GH_TOKEN`, and `sonar-eu` requires `SONAR_TOKEN`.
-- **No auto-merge or force-push:** Draft PRs require human review; diverged remote branches fail closed rather than force-pushing.
-- **Budget & Simulation Boundaries:** `--budget-usd` is a post-call estimate cutoff, not a provider hard cap. `npm run test:pull-the-plug` exercises real Git worktrees, `flock`, and checkpoints with simulated Stryker/Tirion/quality boundaries.
-
-## AI Tools & Development Disclosure
-
-- **Primary Coding & Runtime Agent:** **Tirion** is used as the primary coding/development agent during project development and as the runtime `Surgeon` worker generating targeted Vitest tests inside isolated Git worktrees.
-- **Supporting Tooling & Frameworks:** Built with **Future AGI Omega** (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory`), **StrykerJS**, and **SonarQube Cloud**.
+</details>

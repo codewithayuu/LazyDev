@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 224" width="320" height="224" role="img" aria-labelledby="mascot-title mascot-desc">
+  <title id="mascot-title">lazy dev</title>
+  <desc id="mascot-desc">Hand-drawn mini human developer mascot with tousled hair and mint hoodie sleeping on folded arms at a desk next to a laptop with a code sticker, floating Zs, and hand-lettered lowercase lazy dev below.</desc>
+
+  <!-- Cream sticker backing silhouette for light and dark GitHub -->
+  <g fill="#FFF8F3" stroke="#FFF8F3" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Character + desk + laptop silhouette -->
+    <path d="M 38 144 Q 160 138 282 144 L 282 152 Q 160 156 38 152 Z"/>
+    <path d="M 60 142 C 58 112, 72 95, 92 94 C 86 68, 98 44, 126 42 C 148 34, 174 44, 180 68 C 194 74, 198 94, 188 112 L 194 142 Z"/>
+    <path d="M 204 142 L 210 100 L 266 96 L 262 142 Z"/>
+    <!-- Floating Zs backing -->
+    <path d="M 192 52 L 204 52 L 192 64 L 204 64"/>
+    <path d="M 212 32 L 228 32 L 212 48 L 228 48"/>
+    <path d="M 238 16 L 256 16 L 238 34 L 256 34"/>
+    <!-- Hand-lettered "lazy dev" sticker backing -->
+    <path d="M 52 166 L 52 200"/>
+    <path d="M 68 182 C 68 176, 86 176, 86 184 L 86 200 C 76 202, 66 198, 68 190 C 70 185, 86 187, 86 187"/>
+    <path d="M 98 178 L 116 178 L 98 200 L 117 200"/>
+    <path d="M 127 178 L 136 198 M 146 178 L 133 210"/>
+    <path d="M 188 166 L 188 200 C 174 202, 168 194, 169 186 C 170 177, 184 176, 188 184"/>
+    <path d="M 200 188 L 219 188 C 220 177, 200 176, 200 189 C 200 201, 214 202, 220 197"/>
+    <path d="M 230 178 L 240 200 L 250 178"/>
+  </g>
+
+  <!-- Subtle contact shadow under desk -->
+  <ellipse cx="160" cy="153" rx="118" ry="6" fill="#1F1D24" opacity="0.14"/>
+
+  <!-- Desk surface (butter pastel) -->
+  <path d="M 38 143 Q 160 138 282 143 Q 285 148 282 152 Q 160 156 38 152 Q 35 148 38 143 Z" fill="#FFF0B8" stroke="#1F1D24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Laptop on right -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Laptop screen back -->
+    <path d="M 206 138 L 213 98 Q 240 94 266 97 L 259 138 Z" fill="#EAE2F8"/>
+    <!-- Highlight edge on laptop -->
+    <path d="M 216 102 Q 238 99 258 101" fill="none" stroke="#FFFDF2" stroke-width="2"/>
+    <!-- Code sticker on laptop lid -->
+    <path d="M 225 111 Q 238 109 250 111 Q 252 120 250 128 Q 238 130 225 128 Q 223 120 225 111 Z" fill="#FFF0B8" stroke-width="2"/>
+    <path d="M 233 117 L 229 120 L 233 123 M 242 117 L 246 120 L 242 123 M 239 116 L 236 124" fill="none" stroke-width="1.8"/>
+    <!-- Laptop base -->
+    <path d="M 192 142 Q 226 140 264 142 L 260 138 L 198 138 Z" fill="#C3B1E1"/>
+  </g>
+
+  <!-- Sleeping mini developer -->
+  <g stroke="#1F1D24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Back hoodie body (mint) -->
+    <path d="M 62 142 C 59 112, 74 92, 104 91 C 134 90, 160 100, 174 122 L 182 142 Z" fill="#D8F3DC"/>
+    <!-- Mint hoodie shading -->
+    <path d="M 68 138 C 68 118, 82 104, 102 102" fill="none" stroke="#95D5B2" stroke-width="4"/>
+    <!-- Hoodie hood bunched behind neck -->
+    <path d="M 86 96 C 82 84, 96 76, 108 82" fill="#95D5B2"/>
+
+    <!-- Folded hoodie sleeves / arms on desk -->
+    <path d="M 78 142 C 74 128, 92 122, 126 124 C 154 125, 184 124, 188 136 C 190 142, 176 144, 152 143 L 82 143 Z" fill="#D8F3DC"/>
+    <!-- Sleeve cuff detail -->
+    <path d="M 164 127 C 166 133, 165 139, 163 142" fill="none" stroke="#95D5B2" stroke-width="2.5"/>
+    <!-- Little peeking hand tucked under sleeve -->
+    <path d="M 178 135 C 186 133, 192 138, 186 142 C 181 144, 175 141, 178 135 Z" fill="#FFD9CE"/>
+
+    <!-- Head resting / squashed onto folded arms (peach) -->
+    <path d="M 102 98 C 98 64, 122 44, 152 48 C 180 52, 192 78, 184 104 C 178 122, 152 128, 128 125 C 110 123, 104 112, 102 98 Z" fill="#FFD9CE"/>
+    <!-- Squashed rosy cheek -->
+    <ellipse cx="152" cy="112" rx="10" ry="6" fill="#F4A896" stroke="none" opacity="0.85"/>
+    <ellipse cx="122" cy="108" rx="7" ry="4.5" fill="#F4A896" stroke="none" opacity="0.65"/>
+
+    <!-- Closed curved sleepy eyes -->
+    <path d="M 124 96 Q 131 102 138 96" fill="none" stroke-width="2.6"/>
+    <path d="M 152 97 Q 159 103 166 97" fill="none" stroke-width="2.6"/>
+    <!-- Tiny peaceful mouth -->
+    <path d="M 140 110 Q 145 113 149 110" fill="none" stroke-width="2.2"/>
+
+    <!-- Tousled hair -->
+    <path d="M 98 94 C 88 76, 94 52, 114 44 C 122 33, 144 31, 156 40 C 172 36, 186 50, 184 68 C 192 74, 191 88, 184 94 C 182 78, 174 68, 162 66 C 154 74, 142 74, 134 65 C 122 72, 110 74, 104 88 Z" fill="#2C2638"/>
+    <!-- Tousled hair stray tuft & highlight -->
+    <path d="M 134 38 Q 144 28 152 36" fill="none" stroke="#2C2638" stroke-width="3"/>
+    <path d="M 116 52 Q 132 44 148 48" fill="none" stroke="#6E6385" stroke-width="2.2"/>
+  </g>
+
+  <!-- Floating Zs -->
+  <g stroke="#1F1D24" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 192 52 L 204 52 L 192 64 L 204 64" stroke-width="2.5"/>
+    <path d="M 212 32 L 228 32 L 212 48 L 228 48" stroke-width="2.8"/>
+    <path d="M 238 16 L 256 16 L 238 34 L 256 34" stroke-width="3.2"/>
+  </g>
+
+  <!-- Hand-lettered lowercase "lazy dev" -->
+  <g stroke="#1F1D24" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- l -->
+    <path d="M 54 166 C 53 178, 53 190, 54 200"/>
+    <!-- a -->
+    <path d="M 69 182 C 73 177, 85 177, 86 185 L 86 200"/>
+    <path d="M 86 189 C 76 186, 66 190, 68 197 C 70 202, 82 201, 86 196"/>
+    <!-- z -->
+    <path d="M 99 179 L 116 179 L 99 200 L 117 200"/>
+    <!-- y -->
+    <path d="M 128 179 L 137 198"/>
+    <path d="M 147 179 L 134 211"/>
+
+    <!-- d -->
+    <path d="M 188 166 L 188 200"/>
+    <path d="M 188 184 C 180 176, 169 180, 169 190 C 169 199, 180 202, 188 195"/>
+    <!-- e -->
+    <path d="M 201 189 L 219 189 C 220 178, 201 177, 201 190 C 201 201, 214 202, 220 197"/>
+    <!-- v -->
+    <path d="M 231 179 L 241 200 L 251 179"/>
+  </g>
+</svg>

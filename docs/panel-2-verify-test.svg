@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" width="420" height="260" role="img" aria-labelledby="p2-title p2-desc">
+  <title id="p2-title">Verify a regression test</title>
+  <desc id="p2-desc">Hand-drawn pastel card showing isolated Vitest and scoped Stryker verification before promoting a test-only commit.</desc>
+
+  <!-- Solid pastel canvas -->
+  <rect width="420" height="260" fill="#F4FBF6"/>
+
+  <!-- Offset sketchy shadow (solid) -->
+  <path d="M 24 26 Q 214 21 398 25 Q 403 135 397 238 Q 212 243 24 237 Q 19 132 24 26 Z" fill="#95D5B2"/>
+
+  <!-- Main hand-drawn pastel card -->
+  <path d="M 16 18 Q 208 13 390 17 Q 395 127 389 230 Q 205 235 16 229 Q 11 124 16 18 Z" fill="#D8F3DC" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step pill -->
+  <path d="M 158 34 Q 205 31 252 34 Q 255 46 252 58 Q 205 61 158 58 Q 155 46 158 34 Z" fill="#F4FBF6" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="205" y="51" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" letter-spacing="1">02 VERIFY</text>
+
+  <!-- Hand-drawn shield & checkmark doodle -->
+  <g stroke="#1F1D24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 186 76 Q 205 72 224 76 Q 226 102 205 117 Q 184 102 186 76 Z" fill="#F4FBF6"/>
+    <path d="M 196 95 L 203 102 L 216 86" fill="none" stroke-width="3.5"/>
+  </g>
+
+  <!-- Big bold centered text -->
+  <text x="205" y="152" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="25" font-weight="900">Verify Every Kill</text>
+
+  <!-- Centered pill -->
+  <path d="M 64 170 Q 205 166 346 170 Q 349 187 346 204 Q 205 208 64 204 Q 61 187 64 170 Z" fill="#F4FBF6" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="205" y="192" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14" font-weight="800">Vitest + Scoped Stryker + Gate</text>
+</svg>

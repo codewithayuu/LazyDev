@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 740" width="1080" height="740" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">LazyDev Architecture</title>
+  <desc id="arch-desc">Hand-drawn serpentine architecture diagram showing Risk Queue, Scout and Discovery with Stryker, Dev versus Sealed Holdout split bypassing the test-only Tirion Surgeon worktree, Gatekeeper anti-cheat and Vitest, Stryker, and Sonar verification, guarded promotion to nightshift/mutants-killed with morning report and optional Draft PR, and the Omega checkpoint and crash-recovery rail.</desc>
+
+  <!-- Warm paper canvas -->
+  <rect width="1080" height="740" fill="#FFF8F3"/>
+
+  <!-- Header -->
+  <text x="38" y="45" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="900" letter-spacing="-0.3">LazyDev Architecture</text>
+  <path d="M 608 18 Q 826 15 1044 18 Q 1047 36 1044 53 Q 826 56 608 53 Q 605 36 608 18 Z" fill="#FFFDF2" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="826" y="40" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14" font-weight="800">main untouched · test-only guarded promotion</text>
+
+  <!-- ==================== ROW 1: 01 -> 02 -> 03 ==================== -->
+
+  <!-- 01 RISK QUEUE -->
+  <path d="M 42 83 Q 192 79 342 83 Q 346 186 342 289 Q 192 293 42 289 Q 38 186 42 83 Z" fill="#C3B1E1"/>
+  <path d="M 36 76 Q 186 72 336 76 Q 340 179 336 282 Q 186 286 36 282 Q 32 179 36 76 Z" fill="#EAE2F8" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 54 92 Q 112 90 170 92 Q 172 105 170 118 Q 112 120 54 118 Q 52 105 54 92 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="112" y="110" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">01 QUEUE</text>
+  <!-- Doodle: ranked bars -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 272 95 L 312 95" fill="none"/>
+    <path d="M 272 105 L 302 105" fill="none"/>
+    <path d="M 272 115 L 292 115" fill="none"/>
+    <circle cx="262" cy="95" r="3.5" fill="#C3B1E1"/>
+    <circle cx="262" cy="105" r="3.5" fill="#FFF8F3"/>
+    <circle cx="262" cy="115" r="3.5" fill="#FFF8F3"/>
+  </g>
+  <text x="186" y="158" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Risk Queue</text>
+  <text x="186" y="190" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Sonar + local metrics + memory</text>
+  <text x="186" y="214" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Ranks shards &amp; skips excluded</text>
+  <path d="M 62 234 Q 186 231 310 234 Q 312 249 310 264 Q 186 267 62 264 Q 60 249 62 234 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="186" y="254" text-anchor="middle" fill="#1F1D24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="800">orderedTargets + budgets</text>
+
+  <!-- Arrow 01 -> 02 -->
+  <g stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 343 179 Q 363 176 382 179"/>
+    <path d="M 373 171 L 384 179 L 373 187"/>
+  </g>
+
+  <!-- 02 SCOUT & DISCOVERY -->
+  <path d="M 396 83 Q 546 79 696 83 Q 700 186 696 289 Q 546 293 396 289 Q 392 186 396 83 Z" fill="#F4A896"/>
+  <path d="M 390 76 Q 540 72 690 76 Q 694 179 690 282 Q 540 286 390 282 Q 386 179 390 76 Z" fill="#FFD9CE" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 408 92 Q 480 90 552 92 Q 554 105 552 118 Q 480 120 408 118 Q 406 105 408 92 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="480" y="110" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">02 DISCOVER</text>
+  <!-- Doodle: magnifying glass + bug -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 622 100 C 622 87, 650 86, 652 101 C 654 115, 623 116, 622 100 Z" fill="#FFF8F3"/>
+    <path d="M 648 112 L 660 123"/>
+    <path d="M 632 101 C 632 95, 642 95, 642 101 C 642 106, 632 106, 632 101 Z" fill="#F4A896"/>
+  </g>
+  <text x="540" y="158" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Scout &amp; Triage</text>
+  <text x="540" y="190" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Stryker scan + contract guard</text>
+  <text x="540" y="214" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">AST equiv filter + reachability</text>
+  <path d="M 416 234 Q 540 231 664 234 Q 666 249 664 264 Q 540 267 416 264 Q 414 249 416 234 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="540" y="254" text-anchor="middle" fill="#1F1D24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="800">missing-test mutant clusters</text>
+
+  <!-- Arrow 02 -> 03 -->
+  <g stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 697 179 Q 717 176 736 179"/>
+    <path d="M 727 171 L 738 179 L 727 187"/>
+  </g>
+
+  <!-- 03 HOLDOUT SPLIT -->
+  <path d="M 750 83 Q 900 79 1050 83 Q 1054 186 1050 289 Q 900 293 750 289 Q 746 186 750 83 Z" fill="#A2C8EC"/>
+  <path d="M 744 76 Q 894 72 1044 76 Q 1048 179 1044 282 Q 894 286 744 282 Q 740 179 744 76 Z" fill="#DCEEFB" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 762 92 Q 832 90 902 92 Q 904 105 902 118 Q 832 120 762 118 Q 760 105 762 92 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="832" y="110" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">03 HOLDOUT</text>
+  <!-- Doodle: split fork & padlock -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 974 116 L 990 104 L 1006 104"/>
+    <path d="M 990 104 L 990 94 L 1006 94"/>
+    <path d="M 1010 90 C 1010 83, 1020 83, 1020 90"/>
+    <path d="M 1007 90 Q 1015 89 1023 90 Q 1024 96 1023 102 Q 1015 103 1007 102 Q 1006 96 1007 90 Z" fill="#A2C8EC"/>
+  </g>
+  <text x="894" y="158" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Dev vs Sealed Split</text>
+  <text x="894" y="190" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Dev -&gt; Surgeon repair</text>
+  <text x="894" y="214" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Sealed -&gt; bypasses Tirion</text>
+  <path d="M 768 234 Q 894 231 1020 234 Q 1022 249 1020 264 Q 894 267 768 264 Q 766 249 768 234 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="894" y="254" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800">No path: hidden data -&gt; repair</text>
+
+  <!-- ==================== SERPENTINE + SEALED BYPASS ==================== -->
+
+  <!-- Dev arrow: 03 -> 04 (downward on right) -->
+  <g stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 920 286 Q 923 322 920 356"/>
+    <path d="M 912 346 L 920 358 L 928 346"/>
+  </g>
+  <path d="M 862 309 Q 920 307 978 309 Q 980 322 978 334 Q 920 336 862 334 Q 860 322 862 309 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2" stroke-linecap="round"/>
+  <text x="920" y="326" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="800">Dev clusters</text>
+
+  <!-- Sealed bypass arrow: 03 -> 05 (dashed, completely skips 04 Surgeon) -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 792 286 Q 765 325 650 325 Q 570 325 562 356" stroke-dasharray="7 5"/>
+    <path d="M 554 346 L 562 358 L 570 347"/>
+  </g>
+  <path d="M 578 309 Q 686 307 794 309 Q 796 322 794 334 Q 686 336 578 334 Q 576 322 578 309 Z" fill="#DCEEFB" stroke="#1F1D24" stroke-width="2" stroke-linecap="round"/>
+  <text x="686" y="326" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="800">Sealed bypasses repair</text>
+
+  <!-- ==================== ROW 2: 06 <- 05 <- 04 ==================== -->
+
+  <!-- 04 SURGEON WORKTREE (Right) -->
+  <path d="M 750 369 Q 900 365 1050 369 Q 1054 472 1050 575 Q 900 579 750 575 Q 746 472 750 369 Z" fill="#F4B68A"/>
+  <path d="M 744 362 Q 894 358 1044 362 Q 1048 465 1044 568 Q 894 572 744 568 Q 740 465 744 362 Z" fill="#FFE5D0" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 762 378 Q 832 376 902 378 Q 904 391 902 404 Q 832 406 762 404 Q 760 391 762 378 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="832" y="396" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">04 SURGEON</text>
+  <!-- Doodle: worktree branch + test tube -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="984" cy="398" r="4" fill="#FFF8F3"/>
+    <circle cx="1010" cy="384" r="4" fill="#F4B68A"/>
+    <path d="M 988 395 Q 998 386 1006 384"/>
+    <path d="M 984 402 L 984 411"/>
+  </g>
+  <text x="894" y="444" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Tirion Worktree</text>
+  <text x="894" y="476" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Isolated .nightshift-worktrees/</text>
+  <text x="894" y="500" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Test-only Vitest repair (max 2x)</text>
+  <path d="M 768 520 Q 894 517 1020 520 Q 1022 535 1020 550 Q 894 553 768 550 Q 766 535 768 520 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="894" y="540" text-anchor="middle" fill="#1F1D24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="800">never edits src/ or main</text>
+
+  <!-- Arrow 04 -> 05 (leftward) -->
+  <g stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 737 465 Q 717 462 698 465"/>
+    <path d="M 707 457 L 696 465 L 707 473"/>
+  </g>
+
+  <!-- 05 GATEKEEPER & VERIFY (Center) -->
+  <path d="M 396 369 Q 546 365 696 369 Q 700 472 696 575 Q 546 579 396 575 Q 392 472 396 369 Z" fill="#95D5B2"/>
+  <path d="M 390 362 Q 540 358 690 362 Q 694 465 690 568 Q 540 572 390 568 Q 386 465 390 362 Z" fill="#D8F3DC" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 408 378 Q 474 376 540 378 Q 542 391 540 404 Q 474 406 408 404 Q 406 391 408 378 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="474" y="396" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">05 VERIFY</text>
+  <!-- Doodle: shield + checkmark -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 624 380 Q 640 377 656 380 Q 658 401 640 413 Q 622 401 624 380 Z" fill="#FFF8F3"/>
+    <path d="M 633 396 L 639 402 L 649 389" fill="none" stroke-width="3"/>
+  </g>
+  <text x="540" y="444" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Gatekeeper &amp; Verify</text>
+  <text x="540" y="476" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Anti-cheat referee + Vitest</text>
+  <text x="540" y="500" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Scoped Stryker + Sonar gate</text>
+  <path d="M 414 520 Q 540 517 666 520 Q 668 535 666 550 Q 540 553 414 550 Q 412 535 414 520 Z" fill="#FFF8F3" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="540" y="540" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800">Fail -&gt; retry or DEFERRED</text>
+
+  <!-- Arrow 05 -> 06 (leftward) -->
+  <g stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 383 465 Q 363 462 344 465"/>
+    <path d="M 353 457 L 342 465 L 353 473"/>
+  </g>
+
+  <!-- 06 PROMOTE & REPORT (Left) -->
+  <path d="M 42 369 Q 192 365 342 369 Q 346 472 342 575 Q 192 579 42 575 Q 38 472 42 369 Z" fill="#B8D8F8"/>
+  <path d="M 36 362 Q 186 358 336 362 Q 340 465 336 568 Q 186 572 36 568 Q 32 465 36 362 Z" fill="#FFF0B8" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Step pill -->
+  <path d="M 54 378 Q 124 376 194 378 Q 196 391 194 404 Q 124 406 54 404 Q 52 391 54 378 Z" fill="#FFFDF2" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="124" y="396" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">06 DELIVER</text>
+  <!-- Doodle: morning report notepad -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 272 379 Q 288 377 304 379 Q 306 396 304 411 Q 288 413 272 411 Q 270 396 272 379 Z" fill="#FFFDF2"/>
+    <path d="M 279 389 L 297 389 M 279 396 L 295 396 M 279 403 L 290 403" fill="none"/>
+  </g>
+  <text x="186" y="444" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="900">Promote &amp; Report</text>
+  <text x="186" y="476" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14.2" font-weight="700">Guarded -&gt; nightshift/mutants-killed</text>
+  <text x="186" y="500" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Morning report + opt Draft PR</text>
+  <path d="M 62 520 Q 186 517 310 520 Q 312 535 310 550 Q 186 553 62 550 Q 60 535 62 520 Z" fill="#FFFDF2" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="186" y="540" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800">No auto-merge · no force-push</text>
+
+  <!-- ==================== CHECKPOINT & RECOVERY RAIL ==================== -->
+
+  <!-- Dashed sync connectors from rail to Row 2 -->
+  <g stroke="#1F1D24" stroke-width="2.2" stroke-dasharray="4 4" stroke-linecap="round">
+    <path d="M 186 598 L 186 575"/>
+    <path d="M 540 598 L 540 575"/>
+    <path d="M 894 598 L 894 575"/>
+  </g>
+
+  <!-- Rail shadow + card -->
+  <path d="M 42 605 Q 546 601 1050 605 Q 1053 663 1050 720 Q 546 724 42 720 Q 39 663 42 605 Z" fill="#E2B86B"/>
+  <path d="M 36 598 Q 540 594 1044 598 Q 1047 656 1044 713 Q 540 717 36 713 Q 33 656 36 598 Z" fill="#FFFDF2" stroke="#1F1D24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Rail pill + title -->
+  <path d="M 54 612 Q 178 610 302 612 Q 304 626 302 640 Q 178 642 54 640 Q 52 626 54 612 Z" fill="#FFF0B8" stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="178" y="631" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" letter-spacing="0.4">OMEGA CHECKPOINT &amp; RECOVERY</text>
+
+  <!-- Doodle: resume circular arrow -->
+  <g stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 1022 625 A 9.5 9.5 0 1 1 1009 620"/>
+    <path d="M 1006 614 L 1009 622 L 1017 621"/>
+  </g>
+
+  <!-- State machine line -->
+  <text x="318" y="631" fill="#1F1D24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="800">PENDING -&gt; SCANNED -&gt; TRIAGED -&gt; PATCHING -&gt; VERIFIED | EQUIVALENT_SKIP | DEFERRED</text>
+
+  <!-- Recovery details -->
+  <text x="540" y="669" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15.5" font-weight="800">Atomic per-run checkpoints · OS locks · safe resume</text>
+  <text x="540" y="694" text-anchor="middle" fill="#1F1D24" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14.5" font-weight="700">On SIGKILL / --resume: prunes dirty PATCHING worktrees &amp; skips terminal shards</text>
+</svg>

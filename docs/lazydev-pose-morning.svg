@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150" width="220" height="150" role="img" aria-labelledby="mr-title mr-desc">
+  <title id="mr-title">Morning coffee and report</title>
+  <desc id="mr-desc">Same tousled-hair developer in a mint hoodie holding a steaming butter-yellow coffee mug and a morning report sheet.</desc>
+
+  <!-- Cream sticker backing -->
+  <g fill="#FFF8F3" stroke="#FFF8F3" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z"/>
+    <path d="M 70 124 C 68 98, 82 80, 108 80 C 130 80, 142 94, 146 124 Z"/>
+    <path d="M 82 56 C 78 40, 90 26, 108 26 C 124 26, 138 38, 136 56 C 136 80, 122 90, 108 90 C 94 90, 84 80, 82 56 Z"/>
+    <path d="M 106 27 Q 112 18 119 26"/>
+    <path d="M 42 96 Q 52 94 62 96 Q 63 110 62 123 Q 52 125 42 123 Q 41 110 42 96 Z"/>
+    <path d="M 47 89 Q 45 83 48 78 M 55 88 Q 53 82 56 77"/>
+    <path d="M 150 78 Q 167 76 184 78 Q 186 101 184 123 Q 167 125 150 123 Q 148 101 150 78 Z"/>
+  </g>
+
+  <ellipse cx="110" cy="134" rx="76" ry="5" fill="#1F1D24" opacity="0.14"/>
+
+  <!-- Desk -->
+  <path d="M 32 125 Q 110 121 188 125 L 188 133 Q 110 137 32 133 Z" fill="#DCEEFB" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Character -->
+  <g stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Mint hoodie -->
+    <path d="M 70 124 C 68 98, 82 80, 108 80 C 130 80, 142 94, 146 124 Z" fill="#D8F3DC"/>
+    <path d="M 76 120 C 76 102, 86 90, 100 88" fill="none" stroke="#95D5B2" stroke-width="3.5"/>
+
+    <!-- Head -->
+    <path d="M 84 58 C 84 34, 132 34, 134 58 C 136 80, 122 90, 108 90 C 94 90, 84 80, 84 58 Z" fill="#FFD9CE"/>
+    <ellipse cx="94" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <ellipse cx="124" cy="73" rx="5" ry="3.2" fill="#F4A896" stroke="none" opacity="0.75"/>
+    <!-- Relaxed happy eyes & smile -->
+    <circle cx="99" cy="64" r="2.2" fill="#1F1D24" stroke="none"/>
+    <circle cx="119" cy="64" r="2.2" fill="#1F1D24" stroke="none"/>
+    <path d="M 104 72 Q 109 77 114 72" fill="none" stroke-width="2.2"/>
+
+    <!-- Tousled hair -->
+    <path d="M 82 56 C 78 40, 90 26, 108 26 C 124 26, 138 38, 136 56 C 130 44, 120 42, 111 48 C 102 42, 90 44, 82 56 Z" fill="#2C2638"/>
+    <path d="M 106 27 Q 112 18 119 26" fill="none" stroke="#2C2638" stroke-width="2.8"/>
+    <path d="M 94 36 Q 106 31 118 35" fill="none" stroke="#6E6385" stroke-width="2"/>
+  </g>
+
+  <!-- Steaming coffee mug on left -->
+  <g stroke="#1F1D24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 42 96 Q 52 94 62 96 Q 63 110 62 123 Q 52 125 42 123 Q 41 110 42 96 Z" fill="#FFF0B8"/>
+    <path d="M 62 102 C 69 102, 69 114, 62 114" fill="none"/>
+    <path d="M 47 89 Q 45 83 48 78" fill="none" stroke-width="2"/>
+    <path d="M 55 88 Q 53 82 56 77" fill="none" stroke-width="2"/>
+  </g>
+
+  <!-- Morning report sheet on right -->
+  <g stroke="#1F1D24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 150 78 Q 167 76 184 78 Q 186 101 184 123 Q 167 125 150 123 Q 148 101 150 78 Z" fill="#FFFDF2"/>
+    <path d="M 157 89 L 177 89 M 157 97 L 175 97 M 157 105 L 173 105 M 157 113 L 169 113" fill="none" stroke-width="2"/>
+  </g>
+</svg>
